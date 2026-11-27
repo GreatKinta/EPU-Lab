@@ -5,9 +5,9 @@ const path = require('path');
 const db = require('./db');
 const { notFound, errorHandler } = require('./middleware/errorHandler');
 const authRoutes = require('./routes/auth.routes');
-
 const app = express();
 const PORT = process.env.PORT || 3000;
+const productRoutes = require('./routes/product.routes');
 
 // Middleware chung
 app.use(cors());
@@ -33,6 +33,7 @@ app.get('/api/db-check', (req, res) => {
 
 // Các nhóm route (thêm route mới vào đây, TRƯỚC notFound)
 app.use('/api/auth', authRoutes);
+app.use('/api/products', productRoutes);
 
 // Báo lỗi khi gọi đường dẫn API không tồn tại
 app.use('/api', notFound);
