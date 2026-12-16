@@ -10,4 +10,3 @@ check:
 	python3 scripts/backend.py --test-db pytest -q
 	npm --prefix frontend test
 	npm --prefix frontend run build
-	npm --prefix blockchain test

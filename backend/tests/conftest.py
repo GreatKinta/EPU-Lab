@@ -29,9 +29,11 @@ def db():
 @pytest.fixture
 def client(db, tmp_path, monkeypatch):
     from app.core.config import get_settings
-    from app.modules.identity.router import _attempts
+    from app.modules.identity.router import _attempts, _password_attempts, _register_attempts
 
     _attempts.clear()
+    _register_attempts.clear()
+    _password_attempts.clear()
     monkeypatch.setattr(get_settings(), "upload_dir", tmp_path)
     with TestClient(app) as test_client:
         yield test_client

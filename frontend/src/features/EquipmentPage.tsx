@@ -29,6 +29,7 @@ import {
   FilterOutlined,
   InboxOutlined,
   PlusOutlined,
+  QuestionCircleOutlined,
   SearchOutlined,
   SettingOutlined,
   UploadOutlined,
@@ -46,28 +47,48 @@ import { readColumns, useShortcuts } from "../lib/shortcuts";
 import { useAuth } from "./auth";
 import OcrAssistant from "./OcrAssistant";
 
-function PrivateImage({ item }: { item: Equipment }) {
+function useEquipmentImage(item: Equipment) {
   const [url, setUrl] = useState("");
   useEffect(() => {
     let current = "";
     let mounted = true;
-    if (item.image_path)
-      request(`/equipment/${item.id}/image`)
-        .then((r) => r.blob())
-        .then((blob) => {
-          current = URL.createObjectURL(blob);
-          if (mounted) setUrl(current);
-          else URL.revokeObjectURL(current);
-        })
-        .catch(() => {});
+    if (!item.image_path) {
+      setUrl("");
+      return;
+    }
+    request(`/equipment/${item.id}/image`)
+      .then((r) => r.blob())
+      .then((blob) => {
+        current = URL.createObjectURL(blob);
+        if (mounted) setUrl(current);
+        else URL.revokeObjectURL(current);
+      })
+      .catch(() => {
+        if (mounted) setUrl("");
+      });
     return () => {
       mounted = false;
       if (current) URL.revokeObjectURL(current);
     };
   }, [item.id, item.image_path]);
+  return url;
+}
+function PrivateImage({ item }: { item: Equipment }) {
+  const url = useEquipmentImage(item);
   return url ? (
     <img className="detail-image" src={url} alt={item.name} />
   ) : null;
+}
+function EquipmentThumb({ item }: { item: Equipment }) {
+  const url = useEquipmentImage(item);
+  if (url) {
+    return <img className="equipment-thumb" src={url} alt={item.name} />;
+  }
+  return (
+    <span className={`equipment-icon tone-${item.product_type.length % 4}`}>
+      <InboxOutlined />
+    </span>
+  );
 }
 export default function EquipmentPage() {
   const { user } = useAuth();
@@ -80,12 +101,14 @@ export default function EquipmentPage() {
   const [pageSize, setPageSize] = useState(10);
   const [search, setSearch] = useState("");
   const [debounced, setDebounced] = useState("");
+  const [productType, setProductType] = useState<string | undefined>();
   const [sort, setSort] = useState("-created_at");
   const [selected, setSelected] = useState<React.Key[]>([]);
   const [columns, setColumns] = useState(readColumns);
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<Equipment | null>(null);
   const [detail, setDetail] = useState<Equipment | null>(null);
+  const [helpOpen, setHelpOpen] = useState(false);
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState("");
   const [importOpen, setImportOpen] = useState(false);
@@ -135,15 +158,41 @@ export default function EquipmentPage() {
           .catch((e) => message.error(e.message));
     }
   }, [location.pathname]);
+  const typesQuery = useQuery({
+    queryKey: ["equipment-types"],
+    queryFn: () => api<{ items: unknown[] }>("/equipment/types"),
+  });
+  const typeOptions = (
+    Array.isArray(typesQuery.data?.items)
+      ? typesQuery.data.items.filter((x): x is string => typeof x === "string")
+      : []
+  ).map((t) => ({ value: t, label: t }));
   const query = useQuery({
-    queryKey: ["equipment", page, pageSize, debounced, sort],
+    queryKey: ["equipment", page, pageSize, debounced, productType, sort],
     queryFn: () =>
       api<Page<Equipment>>(
-        `/equipment?${new URLSearchParams({ page: String(page), page_size: String(pageSize), search: debounced, sort })}`,
+        `/equipment?${new URLSearchParams({
+          page: String(page),
+          page_size: String(pageSize),
+          search: debounced,
+          ...(productType ? { product_type: productType } : {}),
+          sort,
+        })}`,
       ),
   });
+  useEffect(() => {
+    if (
+      query.data &&
+      query.data.items.length === 0 &&
+      page > 1 &&
+      query.data.total > 0
+    ) {
+      setPage(Math.max(1, Math.ceil(query.data.total / pageSize)));
+    }
+  }, [query.data, page, pageSize]);
   function invalidate() {
     client.invalidateQueries({ queryKey: ["equipment"] });
+    client.invalidateQueries({ queryKey: ["equipment-types"] });
     client.invalidateQueries({ queryKey: ["summary"] });
     setSelected([]);
   }
@@ -208,16 +257,41 @@ export default function EquipmentPage() {
       },
     });
   }
+  const anyDialogOpen = open || importOpen || !!detail || helpOpen;
   useShortcuts({
-    create: canEdit && !open && !importOpen ? () => showForm() : undefined,
+    create: canEdit && !anyDialogOpen ? () => showForm() : undefined,
     save: open && !save.isPending ? () => form.submit() : undefined,
-    search: !open && !importOpen ? () => searchRef.current?.focus() : undefined,
+    search: !anyDialogOpen ? () => searchRef.current?.focus() : undefined,
+    duplicate:
+      canEdit && selected.length > 0 && !busy && !anyDialogOpen
+        ? () =>
+            action.mutate({
+              path: "/equipment/bulk-duplicate",
+              body: { ids: selected },
+            })
+        : undefined,
+    remove:
+      canEdit && selected.length > 0 && !busy && !anyDialogOpen
+        ? () => remove(selected)
+        : undefined,
+    help: () => {
+      if (helpOpen) setHelpOpen(false);
+      else if (open) {
+        setOpen(false);
+        if (location.pathname === "/equipment/new") navigate("/equipment");
+      } else if (detail) {
+        setDetail(null);
+        if (location.pathname !== "/equipment") navigate("/equipment");
+      } else if (importOpen) setImportOpen(false);
+      else setHelpOpen(true);
+    },
   });
   const columnNames = {
     code: "Mã thiết bị",
     product_type: "Phân loại",
     stock: "Số lượng",
     price: "Đơn giá",
+    created_at: "Ngày tạo",
     updated_at: "Cập nhật",
   };
   const tableColumns: TableColumnsType<Equipment> = [
@@ -229,11 +303,7 @@ export default function EquipmentPage() {
       width: 280,
       render: (_, item) => (
         <button className="equipment-cell" onClick={() => setDetail(item)}>
-          <span
-            className={`equipment-icon tone-${item.product_type.length % 4}`}
-          >
-            <InboxOutlined />
-          </span>
+          <EquipmentThumb item={item} />
           <span>
             <strong>{item.name}</strong>
             <small>{item.description || item.code}</small>
@@ -272,6 +342,13 @@ export default function EquipmentPage() {
           key: "price",
           sorter: true,
           render: (v: string) => money(v),
+        },
+        {
+          title: "NGÀY TẠO",
+          dataIndex: "created_at",
+          key: "created_at",
+          sorter: true,
+          render: (v: string) => date(v),
         },
         {
           title: "CẬP NHẬT",
@@ -396,16 +473,32 @@ export default function EquipmentPage() {
       </div>
       <section className="table-panel">
         <div className="table-toolbar">
-          <Input
-            ref={searchRef}
-            prefix={<SearchOutlined />}
-            placeholder="Tìm theo tên, mã hoặc mô tả…"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            allowClear
-            className="search-input"
-            aria-label="Tìm thiết bị"
-          />
+          <div className="toolbar-filters">
+            <Input
+              ref={searchRef}
+              prefix={<SearchOutlined />}
+              placeholder="Tìm theo tên, mã hoặc mô tả…"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              allowClear
+              className="search-input"
+              aria-label="Tìm thiết bị"
+            />
+            <Select
+              allowClear
+              showSearch
+              placeholder="Tất cả phân loại"
+              aria-label="Lọc theo phân loại"
+              value={productType}
+              style={{ minWidth: 190 }}
+              options={typeOptions}
+              onChange={(value) => {
+                setProductType(value || undefined);
+                setPage(1);
+                setSelected([]);
+              }}
+            />
+          </div>
           <div className="toolbar-actions">
             <Dropdown
               trigger={["click"]}
@@ -453,7 +546,11 @@ export default function EquipmentPage() {
                       label: `Xuất ${f.toUpperCase()} (kết quả tìm kiếm)`,
                       onClick: () =>
                         download(
-                          `/equipment/export?format=${f}&search=${encodeURIComponent(debounced)}`,
+                          `/equipment/export?${new URLSearchParams({
+                            format: f,
+                            search: debounced,
+                            ...(productType ? { product_type: productType } : {}),
+                          })}`,
                           `equipment.${f}`,
                         ).catch((e) => message.error(e.message)),
                     })),
@@ -479,7 +576,7 @@ export default function EquipmentPage() {
                 })
               }
             >
-              Nhân bản các mục
+              Nhân bản các mục <kbd>Alt C</kbd>
             </Button>
             <Button
               size="small"
@@ -488,7 +585,7 @@ export default function EquipmentPage() {
               disabled={busy}
               onClick={() => remove(selected)}
             >
-              Lưu trữ các mục
+              Lưu trữ các mục <kbd>Alt D</kbd>
             </Button>
             <Button type="text" size="small" onClick={() => setSelected([])}>
               Bỏ chọn
@@ -527,20 +624,21 @@ export default function EquipmentPage() {
               setSelected([]);
             },
           }}
-          onChange={(_, __, s) => {
+          onChange={(_, __, s, extra) => {
+            if (extra.action !== "sort") return;
             const value = Array.isArray(s) ? s[0] : s;
-            if (value?.field) {
-              setSort(
-                (value.order === "descend" ? "-" : "") + String(value.field),
-              );
-              setSelected([]);
-            }
+            setSort(
+              value?.field && value.order
+                ? (value.order === "descend" ? "-" : "") + String(value.field)
+                : "-created_at",
+            );
+            setSelected([]);
           }}
           locale={{
             emptyText: (
               <Empty
                 description={
-                  search
+                  search || productType
                     ? "Không tìm thấy thiết bị phù hợp"
                     : "Chưa có thiết bị"
                 }
@@ -550,9 +648,19 @@ export default function EquipmentPage() {
         />
       </section>
       <div className="table-foot">
-        <FilterOutlined /> Phím tắt: <kbd>Alt N</kbd> thêm mới ·{" "}
-        <kbd>Alt S</kbd> lưu biểu mẫu · <kbd>Alt F</kbd> tìm kiếm. Có thể sử
-        dụng các nút tương ứng.
+        <FilterOutlined /> Phím tắt CRUD: <kbd>Alt N</kbd> thêm mới ·{" "}
+        <kbd>Alt S</kbd> lưu · <kbd>Alt F</kbd> tìm kiếm ·{" "}
+        <kbd>Alt C</kbd> nhân bản mục chọn · <kbd>Alt D</kbd> xóa mục chọn ·{" "}
+        <kbd>Alt H</kbd> hủy / trợ giúp.
+        <Button
+          type="link"
+          size="small"
+          icon={<QuestionCircleOutlined />}
+          onClick={() => setHelpOpen(true)}
+          style={{ paddingInline: 4, fontSize: 11 }}
+        >
+          Xem bảng phím tắt
+        </Button>
       </div>
       <Drawer
         open={open}
@@ -563,13 +671,24 @@ export default function EquipmentPage() {
         title={editing ? "Chỉnh sửa thiết bị" : "Thêm thiết bị"}
         size="large"
         extra={
-          <Button
-            type="primary"
-            onClick={() => form.submit()}
-            loading={save.isPending}
-          >
-            Lưu thiết bị <kbd>Alt S</kbd>
-          </Button>
+          <Space>
+            <Button
+              onClick={() => {
+                setOpen(false);
+                if (location.pathname === "/equipment/new")
+                  navigate("/equipment");
+              }}
+            >
+              Hủy <kbd>Alt H</kbd>
+            </Button>
+            <Button
+              type="primary"
+              onClick={() => form.submit()}
+              loading={save.isPending}
+            >
+              Lưu thiết bị <kbd>Alt S</kbd>
+            </Button>
+          </Space>
         }
       >
         <OcrAssistant apply={(values) => form.setFieldsValue(values)} />
@@ -842,6 +961,58 @@ export default function EquipmentPage() {
             <p className="muted">Xem trước tối đa 20 dòng.</p>
           </>
         )}
+      </Modal>
+      <Modal
+        title="Bảng hướng dẫn phím tắt CRUD"
+        open={helpOpen}
+        onCancel={() => setHelpOpen(false)}
+        footer={
+          <Button type="primary" onClick={() => setHelpOpen(false)}>
+            Đóng <kbd>Alt H</kbd>
+          </Button>
+        }
+        width={540}
+      >
+        <Descriptions
+          column={1}
+          bordered
+          size="small"
+          items={[
+            {
+              key: "n",
+              label: <kbd>Alt + N</kbd>,
+              children: "Mở biểu mẫu thêm thiết bị mới (Cán bộ / Quản trị)",
+            },
+            {
+              key: "s",
+              label: <kbd>Alt + S</kbd>,
+              children: "Lưu biểu mẫu khi ngăn Thêm / Chỉnh sửa đang mở",
+            },
+            {
+              key: "f",
+              label: <kbd>Alt + F</kbd>,
+              children: "Di chuyển con trỏ vào ô tìm kiếm nhanh thiết bị",
+            },
+            {
+              key: "c",
+              label: <kbd>Alt + C</kbd>,
+              children:
+                "Nhân bản nhanh các thiết bị đang được tick chọn trong bảng",
+            },
+            {
+              key: "d",
+              label: <kbd>Alt + D</kbd>,
+              children:
+                "Mở hộp thoại xác nhận lưu trữ / xóa các thiết bị đang chọn",
+            },
+            {
+              key: "h",
+              label: <kbd>Alt + H</kbd>,
+              children:
+                "Hủy / đóng biểu mẫu hoặc hộp thoại đang mở, hoặc mở bảng hướng dẫn này",
+            },
+          ]}
+        />
       </Modal>
     </>
   );

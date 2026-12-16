@@ -1,8 +1,7 @@
-"""Real HTTP/worker/local-chain smoke. Adds one completed demo loan, keeps history."""
+"""Real HTTP end-to-end smoke test. Adds one completed demo loan and verifies stock restoration."""
 
 import json
 import os
-import time
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from uuid import uuid4
@@ -52,29 +51,16 @@ with httpx.Client(base_url=base, timeout=20) as client:
     checked(client.post(path + "/handover", headers=tokens["staff"]))
     checked(client.post(path + "/return", headers=tokens["staff"]))
     assert client.post(path + "/return", headers=tokens["staff"]).status_code == 409
-    verified = None
-    for _ in range(30):
-        verified = checked(client.get(path + "/verify", headers=tokens["student"]))
-        if verified["status"] == "VERIFIED" and len(verified["records"]) == 2:
-            break
-        time.sleep(2)
-    assert (
-        verified and verified["status"] == "VERIFIED" and len(verified["records"]) == 2
-    ), verified
-    assert all(
-        x["tx_hash"] and x["chain_hash"] == x["computed_hash"]
-        for x in verified["records"]
-    )
     restored = checked(client.get(f"/equipment/{item['id']}", headers=tokens["staff"]))
     assert restored["quantity_available"] == original
+    summary = checked(client.get("/dashboard/summary", headers=tokens["staff"]))
+    assert summary["returned_loans"] >= 1
     report = {
         "result": "PASS",
         "loan_id": loan["id"],
-        "events": 2,
-        "verified": True,
         "stock_restored": True,
         "frontend_proxy": True,
-        "network": verified["network"],
+        "returned_loans": summary["returned_loans"],
     }
     (root / "docs" / "smoke-result.json").write_text(
         json.dumps(report, indent=2) + "\n"

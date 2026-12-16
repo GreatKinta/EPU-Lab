@@ -116,9 +116,84 @@ describe("Equipment workflow", () => {
     expect(await screen.findByText("Nhập tên thiết bị")).toBeInTheDocument();
     view.unmount();
   });
+  it("blocks Alt+N shortcut when detail modal is open", async () => {
+    mount();
+    await screen.findByText("Arduino Uno");
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Chi tiết EQ-001" }));
+    expect(await screen.findByText("Chi tiết thiết bị")).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: "n", altKey: true });
+    expect(
+      screen.queryByText("Mã thiết bị", { selector: "label" }),
+    ).not.toBeInTheDocument();
+  });
   it("recovers corrupted stored preferences", () => {
     localStorage.setItem("labchain-columns", "broken");
     expect(readColumns()).toContain("code");
+    expect(readColumns()).toContain("created_at");
+  });
+  it("supports Alt+H help/cancel, Alt+C duplicate, Alt+D archive and created_at column toggle", async () => {
+    mount();
+    await screen.findByText("Arduino Uno");
+    const user = userEvent.setup();
+    const searchBox = screen.getByRole("textbox", { name: "Tìm thiết bị" });
+
+    // Alt+H opens shortcut guide when no modal/drawer is open, blocking Alt+F until Alt+H closes it
+    fireEvent.keyDown(window, { key: "h", altKey: true });
+    expect(
+      await screen.findByText("Bảng hướng dẫn phím tắt CRUD"),
+    ).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: "f", altKey: true });
+    expect(searchBox).not.toHaveFocus();
+    fireEvent.keyDown(window, { key: "h", altKey: true });
+    fireEvent.keyDown(window, { key: "f", altKey: true });
+    expect(searchBox).toHaveFocus();
+    searchBox.blur();
+
+    // Alt+N opens drawer, Alt+H closes drawer and re-enables Alt+F
+    fireEvent.keyDown(window, { key: "n", altKey: true });
+    expect(
+      await screen.findByText("Mã thiết bị", { selector: "label" }),
+    ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(document.querySelector(".ant-drawer-open")).toBeTruthy(),
+    );
+    fireEvent.keyDown(window, { key: "h", altKey: true });
+    await waitFor(() =>
+      expect(document.querySelector(".ant-drawer-open")).toBeNull(),
+    );
+
+    // Toggle Ngày tạo (created_at) column in dropdown
+    await user.click(screen.getByRole("button", { name: "Cột hiển thị" }));
+    const createdCol = await screen.findByRole("checkbox", {
+      name: "Ngày tạo",
+    });
+    expect(createdCol).toBeChecked();
+    await user.click(createdCol);
+    expect(JSON.parse(localStorage.getItem("labchain-columns")!)).not.toContain(
+      "created_at",
+    );
+
+    // Select row -> Alt+C calls bulk-duplicate (which clears selection), then re-select -> Alt+D opens confirm modal
+    const checks = screen.getAllByRole("checkbox");
+    await user.click(checks[1]);
+    expect(await screen.findByText("Đã chọn 1 thiết bị")).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: "c", altKey: true });
+    await waitFor(() =>
+      expect(fetch).toHaveBeenCalledWith(
+        expect.stringContaining("/equipment/bulk-duplicate"),
+        expect.anything(),
+      ),
+    );
+    await waitFor(() =>
+      expect(screen.queryByText("Đã chọn 1 thiết bị")).not.toBeInTheDocument(),
+    );
+    await user.click(screen.getAllByRole("checkbox")[1]);
+    expect(await screen.findByText("Đã chọn 1 thiết bị")).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: "d", altKey: true });
+    expect(
+      (await screen.findAllByText("Lưu trữ 1 thiết bị?")).length,
+    ).toBeGreaterThan(0);
   });
 });
 it("removes keyboard handlers on unmount", () => {

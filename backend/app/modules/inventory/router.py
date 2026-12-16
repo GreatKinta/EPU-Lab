@@ -144,6 +144,17 @@ async def import_equipment(
     }
 
 
+@router.get("/types")
+def list_types(db: Db, user: CurrentUser):
+    types = db.scalars(
+        select(Equipment.product_type)
+        .where(Equipment.deleted_at.is_(None))
+        .distinct()
+        .order_by(Equipment.product_type.asc())
+    )
+    return {"items": list(types)}
+
+
 @router.get("/{equipment_id}", response_model=EquipmentOut)
 def detail(equipment_id: UUID, db: Db, user: CurrentUser):
     return service.get_equipment(db, equipment_id)

@@ -28,18 +28,21 @@ export default function UsersPage() {
     queryFn: () => api<Page<User>>(`/users?page=${page}`),
   });
   const save = useMutation({
-    mutationFn: (values: Record<string, unknown>) =>
-      api(
+    mutationFn: (values: Record<string, unknown>) => {
+      const payload: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(values)) {
+        if (v === undefined) continue;
+        if (k === "student_code" || k === "phone") {
+          payload[k] = v === "" ? null : v;
+        } else if (v !== "") {
+          payload[k] = v;
+        }
+      }
+      return api(
         editing ? `/users/${editing.id}` : "/users",
-        json(
-          editing ? "PATCH" : "POST",
-          Object.fromEntries(
-            Object.entries(values).filter(
-              ([, v]) => v !== "" && v !== undefined,
-            ),
-          ),
-        ),
-      ),
+        json(editing ? "PATCH" : "POST", payload),
+      );
+    },
     onSuccess: () => {
       setOpen(false);
       client.invalidateQueries({ queryKey: ["users"] });
@@ -77,6 +80,17 @@ export default function UsersPage() {
         dataSource={query.data?.items}
         columns={[
           { title: "Họ tên", dataIndex: "full_name" },
+          {
+            title: "MSV",
+            dataIndex: "student_code",
+            render: (v?: string | null) =>
+              v ? <span className="mono">{v}</span> : "—",
+          },
+          {
+            title: "SĐT",
+            dataIndex: "phone",
+            render: (v?: string | null) => v || "—",
+          },
           { title: "Email", dataIndex: "email" },
           {
             title: "Vai trò",
@@ -124,9 +138,44 @@ export default function UsersPage() {
           <Form.Item
             name="full_name"
             label="Họ tên"
-            rules={[{ required: true, max: 200 }]}
+            rules={[
+              { required: true, whitespace: true, message: "Nhập họ tên" },
+              { max: 200 },
+            ]}
           >
             <Input />
+          </Form.Item>
+          <Form.Item
+            name="student_code"
+            label="Mã sinh viên (MSV · tùy chọn)"
+            rules={[
+              {
+                pattern: /^[A-Za-z0-9][A-Za-z0-9._-]*$/,
+                message: "MSV chỉ gồm chữ, số và dấu . _ -",
+              },
+              { min: 2, max: 40 },
+            ]}
+          >
+            <Input placeholder="VD: 22810310001" />
+          </Form.Item>
+          <Form.Item
+            name="phone"
+            label="Số điện thoại (tùy chọn)"
+            rules={[
+              {
+                validator: (_, value) => {
+                  if (!value || !String(value).trim()) return Promise.resolve();
+                  const cleaned = String(value).replace(/[\s.-]+/g, "");
+                  if (/^(?:\+84|0)[0-9]{8,10}$/.test(cleaned))
+                    return Promise.resolve();
+                  return Promise.reject(
+                    new Error("Nhập SĐT hợp lệ (VD: 0912345678)"),
+                  );
+                },
+              },
+            ]}
+          >
+            <Input placeholder="VD: 0912345678" />
           </Form.Item>
           <Form.Item
             name="password"

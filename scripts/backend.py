@@ -25,8 +25,6 @@ env = {
 }
 env["DATABASE_URL"] = env["DATABASE_URL"].replace("@postgres:", "@127.0.0.1:")
 env["UPLOAD_DIR"] = str(root / "uploads")
-env["CHAIN_CONFIG_PATH"] = str(root / "runtime" / "local.json")
-env["RPC_URL"] = "http://127.0.0.1:8545"
 if "--test-db" in sys.argv:
     sys.argv.remove("--test-db")
     env["DATABASE_URL"] = env["DATABASE_URL"].rsplit("/", 1)[0] + "/labchain_test"

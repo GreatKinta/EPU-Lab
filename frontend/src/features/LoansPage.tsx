@@ -5,6 +5,7 @@ import {
   Button,
   Card,
   Descriptions,
+  Dropdown,
   Form,
   Input,
   InputNumber,
@@ -19,12 +20,13 @@ import {
 import {
   ArrowLeftOutlined,
   DeleteOutlined,
+  DownloadOutlined,
   PlusOutlined,
-  SafetyCertificateOutlined,
+  PrinterOutlined,
 } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { api, date, json } from "../lib/api";
+import { api, date, download, json, money } from "../lib/api";
 import type { Equipment, Loan, LoanStatus, Page } from "../lib/types";
 import { useAuth } from "./auth";
 export const loanLabels: Record<LoanStatus, string> = {
@@ -35,7 +37,7 @@ export const loanLabels: Record<LoanStatus, string> = {
   REJECTED: "Từ chối",
   CANCELLED: "Đã hủy",
 };
-const colors: Record<LoanStatus, string> = {
+export const loanColors: Record<LoanStatus, string> = {
   PENDING: "gold",
   APPROVED: "blue",
   BORROWED: "cyan",
@@ -43,6 +45,7 @@ const colors: Record<LoanStatus, string> = {
   REJECTED: "red",
   CANCELLED: "default",
 };
+const colors = loanColors;
 export default function LoansPage() {
   const { user } = useAuth();
   const staff = user?.role !== "student";
@@ -55,6 +58,7 @@ export default function LoansPage() {
   const [page, setPage] = useState(1);
   const [status, setStatus] = useState<string | undefined>();
   const [search, setSearch] = useState("");
+  const [optionCache, setOptionCache] = useState<Record<string, Equipment>>({});
   const [form] = Form.useForm();
   const [reason, setReason] = useState("");
   const [rejectOpen, setRejectOpen] = useState(false);
@@ -97,8 +101,27 @@ export default function LoansPage() {
       ),
     enabled: isNew,
   });
+  useEffect(() => {
+    if (!equipment.data?.items?.length) return;
+    setOptionCache((prev) => {
+      const next = { ...prev };
+      for (const eq of equipment.data!.items) next[eq.id] = eq;
+      return next;
+    });
+  }, [equipment.data]);
+  const equipmentOptions = (() => {
+    const map = new Map<string, Equipment>();
+    for (const eq of equipment.data?.items || []) map.set(eq.id, eq);
+    for (const eq of Object.values(optionCache)) {
+      if (!map.has(eq.id)) map.set(eq.id, eq);
+    }
+    return Array.from(map.values()).map((x) => ({
+      value: x.id,
+      label: `${x.name} · ${x.quantity_available} ${x.unit} khả dụng`,
+    }));
+  })();
   function invalidate() {
-    for (const q of ["loans", "loan", "equipment", "summary", "verify"])
+    for (const q of ["loans", "loan", "equipment", "summary"])
       client.invalidateQueries({ queryKey: [q] });
   }
   const create = useMutation({
@@ -146,7 +169,7 @@ export default function LoansPage() {
   const item = detail.data;
   return (
     <>
-      <div className="page-heading">
+      <div className="page-heading no-print">
         <div>
           <span className="eyebrow">VẬN HÀNH PHÒNG LAB</span>
           <h1>{id ? "Chi tiết phiếu mượn" : "Mượn & trả thiết bị"}</h1>
@@ -157,29 +180,83 @@ export default function LoansPage() {
           </p>
         </div>
         {id ? (
-          <Button
-            icon={<ArrowLeftOutlined />}
-            onClick={() => navigate("/loans")}
-          >
-            Danh sách phiếu
-          </Button>
+          <Space>
+            {item && (
+              <Button
+                type="primary"
+                icon={<PrinterOutlined />}
+                onClick={() => window.print()}
+              >
+                In phiếu mượn
+              </Button>
+            )}
+            <Button
+              icon={<ArrowLeftOutlined />}
+              onClick={() => navigate("/loans")}
+            >
+              Danh sách phiếu
+            </Button>
+          </Space>
         ) : (
-          <Button
-            type="primary"
-            icon={<PlusOutlined />}
-            onClick={() => navigate("/loans/new")}
-          >
-            Tạo phiếu mượn
-          </Button>
+          <Space>
+            {staff && (
+              <Dropdown
+                menu={{
+                  items: ["xlsx", "json"].map((fmt) => ({
+                    key: fmt,
+                    label: `Xuất phiếu mượn (${fmt.toUpperCase()})`,
+                    onClick: () =>
+                      download(
+                        `/loans/export?${new URLSearchParams({
+                          format: fmt,
+                          ...(status ? { status } : {}),
+                        })}`,
+                        `loans.${fmt}`,
+                      ).catch((e) => message.error(e.message)),
+                  })),
+                }}
+              >
+                <Button icon={<DownloadOutlined />}>Xuất danh sách</Button>
+              </Dropdown>
+            )}
+            <Button
+              type="primary"
+              icon={<PlusOutlined />}
+              onClick={() => navigate("/loans/new")}
+            >
+              Tạo phiếu mượn
+            </Button>
+          </Space>
         )}
       </div>
       {id ? (
         <>
           {detail.error && <Alert type="error" title={detail.error.message} />}
-          <Card loading={detail.isLoading}>
+          <Card loading={detail.isLoading} className="loan-receipt-card">
             {item && (
               <>
-                <Space>
+                <div className="print-only print-slip-header">
+                  <div className="print-slip-org">
+                    <strong>TRƯỜNG ĐẠI HỌC ĐIỆN LỰC (EPU)</strong>
+                    <span>PHÒNG THÍ NGHIỆM THỰC HÀNH · EPU LAB</span>
+                  </div>
+                  <div className="print-slip-meta">
+                    <span>Mã phiếu: <b>{item.code}</b></span>
+                    <span>Trạng thái: {loanLabels[item.status]}</span>
+                  </div>
+                </div>
+                <div className="print-only print-slip-title">
+                  <h2>PHIẾU MƯỢN / BÀN GIAO THIẾT BỊ PHÒNG LAB</h2>
+                  <p>
+                    Ngày in:{" "}
+                    {new Intl.DateTimeFormat("vi-VN", {
+                      dateStyle: "medium",
+                      timeStyle: "short",
+                      timeZone: "Asia/Ho_Chi_Minh",
+                    }).format(new Date())}
+                  </p>
+                </div>
+                <Space className="no-print">
                   <Typography.Title level={4} style={{ margin: 0 }}>
                     {item.code}
                   </Typography.Title>
@@ -188,8 +265,37 @@ export default function LoansPage() {
                   </Tag>
                 </Space>
                 <Descriptions
-                  style={{ marginTop: 20 }}
+                  style={{ marginTop: 20, marginBottom: 20 }}
+                  bordered
+                  size="small"
+                  column={{ xs: 1, sm: 2 }}
                   items={[
+                    {
+                      key: "student",
+                      label: "Người mượn",
+                      children: item.student?.full_name || "—",
+                    },
+                    {
+                      key: "msv",
+                      label: "Mã sinh viên (MSV)",
+                      children: item.student?.student_code ? (
+                        <span className="mono">
+                          {item.student.student_code}
+                        </span>
+                      ) : (
+                        "—"
+                      ),
+                    },
+                    {
+                      key: "phone",
+                      label: "Số điện thoại",
+                      children: item.student?.phone || "—",
+                    },
+                    {
+                      key: "email",
+                      label: "Email",
+                      children: item.student?.email || "—",
+                    },
                     {
                       key: "requested",
                       label: "Ngày yêu cầu",
@@ -200,6 +306,33 @@ export default function LoansPage() {
                       label: "Hạn trả",
                       children: date(item.due_at),
                     },
+                    ...(item.approved_by_name
+                      ? [
+                          {
+                            key: "approver",
+                            label: "Cán bộ duyệt",
+                            children: item.approved_by_name,
+                          },
+                        ]
+                      : []),
+                    ...(item.handed_over_at
+                      ? [
+                          {
+                            key: "handed_over",
+                            label: "Ngày bàn giao",
+                            children: date(item.handed_over_at),
+                          },
+                        ]
+                      : []),
+                    ...(item.returned_at
+                      ? [
+                          {
+                            key: "returned",
+                            label: "Ngày hoàn trả",
+                            children: date(item.returned_at),
+                          },
+                        ]
+                      : []),
                     {
                       key: "id",
                       label: "Mã tham chiếu",
@@ -218,15 +351,41 @@ export default function LoansPage() {
                 <Table
                   rowKey="equipment_id"
                   pagination={false}
+                  bordered
+                  size="small"
                   dataSource={item.items}
                   columns={[
-                    { title: "Thiết bị", dataIndex: "name" },
+                    {
+                      title: "STT",
+                      width: 60,
+                      render: (_: unknown, __: unknown, idx: number) => idx + 1,
+                    },
                     { title: "Mã", dataIndex: "code" },
+                    { title: "Thiết bị", dataIndex: "name" },
                     { title: "Số lượng", dataIndex: "quantity" },
                     { title: "Đơn vị", dataIndex: "unit" },
+                    {
+                      title: "Đơn giá tham khảo",
+                      dataIndex: "unit_price",
+                      render: (v?: string) => (v ? money(v) : "—"),
+                    },
                   ]}
                 />
-                <div className="loan-actions">
+                <div className="print-only print-signatures">
+                  <div>
+                    <strong>NGƯỜI MƯỢN (SINH VIÊN)</strong>
+                    <p>(Ký và ghi rõ họ tên)</p>
+                    <div className="print-sig-space" />
+                    <span>{item.student?.full_name || ""}</span>
+                  </div>
+                  <div>
+                    <strong>CÁN BỘ PHÒNG LAB</strong>
+                    <p>(Ký và ghi rõ họ tên)</p>
+                    <div className="print-sig-space" />
+                    <span>{item.approved_by_name || ""}</span>
+                  </div>
+                </div>
+                <div className="loan-actions no-print">
                   {staff && item.status === "PENDING" && (
                     <>
                       <Button
@@ -286,63 +445,12 @@ export default function LoansPage() {
                       Hủy phiếu
                     </Button>
                   )}
-                  <Link to={`/audit/verify?loan=${item.id}`}>
-                    <Button icon={<SafetyCertificateOutlined />}>
-                      Xác minh Blockchain
-                    </Button>
-                  </Link>
                 </div>
-                <Alert
-                  type="info"
-                  title="Trạng thái nghiệp vụ độc lập với Blockchain. Phiếu đã duyệt có thể bàn giao trong khi chờ giao dịch xác nhận."
-                />
-                <Typography.Title level={5}>
-                  Giao dịch Blockchain
-                </Typography.Title>
-                <Table
-                  rowKey="id"
-                  dataSource={item.transactions}
-                  pagination={false}
-                  locale={{ emptyText: "Chưa phát sinh sự kiện duyệt/trả" }}
-                  columns={[
-                    { title: "Sự kiện", dataIndex: "event_type" },
-                    {
-                      title: "Trạng thái",
-                      dataIndex: "status",
-                      render: (v: string) => (
-                        <Tag
-                          color={
-                            v === "CONFIRMED"
-                              ? "green"
-                              : v === "FAILED"
-                                ? "red"
-                                : "gold"
-                          }
-                        >
-                          {v}
-                        </Tag>
-                      ),
-                    },
-                    {
-                      title: "Transaction hash",
-                      dataIndex: "tx_hash",
-                      render: (v: string | null) =>
-                        v ? (
-                          <Typography.Text className="chain-hash" copyable>
-                            {v}
-                          </Typography.Text>
-                        ) : (
-                          "Chưa gửi"
-                        ),
-                    },
-                    { title: "Lỗi", dataIndex: "error_message" },
-                  ]}
-                />
               </>
             )}
           </Card>
           {item && (
-            <Card className="timeline-panel" title="Dòng thời gian">
+            <Card className="timeline-panel no-print" title="Dòng thời gian">
               <Timeline
                 items={item.timeline?.map((t) => ({
                   content: (
@@ -405,6 +513,27 @@ export default function LoansPage() {
                   <Link to={`/loans/${item.id}`}>{v}</Link>
                 ),
               },
+              ...(staff
+                ? [
+                    {
+                      title: "NGƯỜI MƯỢN",
+                      key: "student",
+                      render: (_: unknown, item: Loan) => (
+                        <span>
+                          <b>{item.student?.full_name || "—"}</b>
+                          {item.student?.student_code && (
+                            <>
+                              {" "}
+                              <span className="mono">
+                                ({item.student.student_code})
+                              </span>
+                            </>
+                          )}
+                        </span>
+                      ),
+                    },
+                  ]
+                : []),
               {
                 title: "THIẾT BỊ",
                 render: (_: unknown, item: Loan) =>
@@ -418,20 +547,6 @@ export default function LoansPage() {
                 ),
               },
               { title: "HẠN TRẢ", dataIndex: "due_at", render: date },
-              {
-                title: "BLOCKCHAIN",
-                render: (_: unknown, item: Loan) =>
-                  item.transactions.length
-                    ? item.transactions.map((t) => (
-                        <Tag
-                          key={t.id}
-                          color={t.status === "CONFIRMED" ? "green" : "gold"}
-                        >
-                          {t.status}
-                        </Tag>
-                      ))
-                    : "Chưa phát sinh",
-              },
             ]}
           />
         </>
@@ -464,6 +579,11 @@ export default function LoansPage() {
                 validator: async (_, values) => {
                   if (!values?.length)
                     throw new Error("Chọn ít nhất một thiết bị");
+                  const ids = values
+                    .map((v: { equipment_id?: string }) => v?.equipment_id)
+                    .filter(Boolean);
+                  if (new Set(ids).size !== ids.length)
+                    throw new Error("Mỗi thiết bị chỉ được xuất hiện một lần");
                 },
               },
             ]}
@@ -484,10 +604,7 @@ export default function LoansPage() {
                         filterOption={false}
                         onSearch={setSearch}
                         loading={equipment.isFetching}
-                        options={equipment.data?.items.map((x) => ({
-                          value: x.id,
-                          label: `${x.name} · ${x.quantity_available} ${x.unit} khả dụng`,
-                        }))}
+                        options={equipmentOptions}
                       />
                     </Form.Item>
                     <Form.Item

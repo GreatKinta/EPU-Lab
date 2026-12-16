@@ -21,17 +21,23 @@ async def read_upload(file: UploadFile):
     return content
 
 
-def validate_image(content: bytes, mime: str):
+def validate_image(content: bytes, mime: str | None):
     formats = {"PNG": "image/png", "JPEG": "image/jpeg", "WEBP": "image/webp"}
+    normalized_mime = (mime or "").split(";", 1)[0].strip().lower()
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("error", Image.DecompressionBombWarning)
             with Image.open(BytesIO(content)) as source:
-                if formats.get(source.format) != mime or mime not in formats.values():
+                if formats.get(source.format) != normalized_mime or normalized_mime not in formats.values():
                     raise AppError(
                         422, "INVALID_IMAGE", "Chỉ nhận ảnh PNG, JPEG, WebP đúng định dạng"
                     )
                 source.load()
+                if source.mode in ("RGBA", "LA") or "transparency" in source.info:
+                    rgba = source.convert("RGBA")
+                    canvas = Image.new("RGB", rgba.size, (255, 255, 255))
+                    canvas.paste(rgba, mask=rgba.getchannel("A"))
+                    return canvas
                 return source.convert("RGB")
     except (
         UnidentifiedImageError,
@@ -43,13 +49,24 @@ def validate_image(content: bytes, mime: str):
         raise AppError(422, "INVALID_IMAGE", "Ảnh hỏng hoặc kích thước ảnh quá lớn") from None
 
 
-def save_image(image):
+def save_image(image, max_size=(2000, 2000)):
     directory = get_settings().upload_dir
     directory.mkdir(parents=True, exist_ok=True)
     name = f"{uuid4().hex}.jpg"
-    image.thumbnail((2000, 2000))
+    image.thumbnail(max_size)
     image.save(directory / name, "JPEG", quality=90)
     return name
+
+
+def delete_image(name: str | None):
+    if not name or Path(name).name != name or not name.endswith(".jpg"):
+        return
+    path = get_settings().upload_dir / name
+    try:
+        if path.is_file():
+            path.unlink()
+    except OSError:
+        pass
 
 
 def image_file(name):

@@ -3,6 +3,9 @@ export function useShortcuts(actions: {
   create?: () => void;
   save?: () => void;
   search?: () => void;
+  duplicate?: () => void;
+  remove?: () => void;
+  help?: () => void;
 }) {
   useEffect(() => {
     function handler(event: KeyboardEvent) {
@@ -16,7 +19,13 @@ export function useShortcuts(actions: {
             ? actions.save
             : key === "f"
               ? actions.search
-              : undefined;
+              : key === "c"
+                ? actions.duplicate
+                : key === "d"
+                  ? actions.remove
+                  : key === "h"
+                    ? actions.help
+                    : undefined;
       if (action) {
         event.preventDefault();
         action();
@@ -24,8 +33,23 @@ export function useShortcuts(actions: {
     }
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [actions.create, actions.save, actions.search]);
+  }, [
+    actions.create,
+    actions.save,
+    actions.search,
+    actions.duplicate,
+    actions.remove,
+    actions.help,
+  ]);
 }
+const DEFAULT_COLUMNS = [
+  "code",
+  "product_type",
+  "stock",
+  "price",
+  "created_at",
+  "updated_at",
+];
 export function readColumns(): string[] {
   try {
     const value = JSON.parse(
@@ -33,8 +57,8 @@ export function readColumns(): string[] {
     );
     return Array.isArray(value) && value.every((x) => typeof x === "string")
       ? value
-      : ["code", "product_type", "stock", "price", "updated_at"];
+      : DEFAULT_COLUMNS;
   } catch {
-    return ["code", "product_type", "stock", "price", "updated_at"];
+    return DEFAULT_COLUMNS;
   }
 }

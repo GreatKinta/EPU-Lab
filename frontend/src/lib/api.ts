@@ -21,11 +21,21 @@ export async function request(path: string, options: RequestInit = {}) {
     const error = await response
       .json()
       .catch(() => ({ message: "Không thể kết nối máy chủ" }));
-    if (response.status === 401 && path !== "/auth/login")
+    if (
+      response.status === 401 &&
+      path !== "/auth/login" &&
+      path !== "/auth/register"
+    )
       window.dispatchEvent(new Event("session-expired"));
+    const firstDetail =
+      Array.isArray(error.details) && error.details[0]?.message
+        ? String(error.details[0].message)
+        : null;
     throw new ApiError(
       response.status,
-      error.message || "Yêu cầu không thành công",
+      firstDetail && error.code === "VALIDATION_ERROR"
+        ? firstDetail
+        : error.message || "Yêu cầu không thành công",
       error.details,
     );
   }

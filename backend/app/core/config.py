@@ -15,12 +15,6 @@ class Settings(BaseSettings):
     upload_dir: Path = Path("uploads")
     max_upload_bytes: int = 5 * 1024 * 1024
     max_import_rows: int = 1000
-    rpc_url: str = "http://localhost:8545"
-    chain_id: int = 31337
-    chain_confirmations: int = Field(default=1, ge=1, le=12)
-    contract_address: str = ""
-    relayer_private_key: str = ""
-    chain_config_path: Path = Path("runtime/local.json")
     ocr_enabled: bool = False
     ocr_languages: list[str] = ["en", "vi"]
     demo_password: str = ""

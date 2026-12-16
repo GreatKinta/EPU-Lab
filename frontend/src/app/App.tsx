@@ -2,12 +2,12 @@ import { lazy, Suspense } from "react";
 import { Avatar, Button, Layout, Menu, Spin, Tag } from "antd";
 import {
   AppstoreOutlined,
-  AuditOutlined,
+  CustomerServiceOutlined,
   ExperimentOutlined,
   LogoutOutlined,
-  NodeIndexOutlined,
   SwapOutlined,
   TeamOutlined,
+  UserOutlined,
 } from "@ant-design/icons";
 import {
   BrowserRouter,
@@ -17,17 +17,24 @@ import {
   useLocation,
   useNavigate,
 } from "react-router-dom";
-import { AuthProvider, LoginPage, useAuth } from "../features/auth";
+import {
+  AuthProvider,
+  LoginPage,
+  useAuth,
+  useAvatarUrl,
+} from "../features/auth";
 const EquipmentPage = lazy(() => import("../features/EquipmentPage"));
 const Dashboard = lazy(() => import("../features/Dashboard"));
 const UsersPage = lazy(() => import("../features/UsersPage"));
 const LoansPage = lazy(() => import("../features/LoansPage"));
-const VerifyPage = lazy(() => import("../features/VerifyPage"));
+const ProfilePage = lazy(() => import("../features/ProfilePage"));
+const ContactPage = lazy(() => import("../features/ContactPage"));
 const labels: Record<string, string> = {
   dashboard: "Tổng quan",
   equipment: "Thiết bị",
   loans: "Mượn & trả",
-  audit: "Xác minh Blockchain",
+  contact: "Liên hệ & Hỗ trợ",
+  profile: "Thông tin cá nhân",
   users: "Tài khoản",
 };
 const roles = {
@@ -45,7 +52,12 @@ function Shell() {
     { key: "dashboard", icon: <AppstoreOutlined />, label: "Tổng quan" },
     { key: "equipment", icon: <ExperimentOutlined />, label: "Thiết bị" },
     { key: "loans", icon: <SwapOutlined />, label: "Mượn & trả" },
-    { key: "audit", icon: <AuditOutlined />, label: "Xác minh Blockchain" },
+    {
+      key: "contact",
+      icon: <CustomerServiceOutlined />,
+      label: "Liên hệ & Hỗ trợ",
+    },
+    { key: "profile", icon: <UserOutlined />, label: "Thông tin cá nhân" },
     ...(user.role === "admin"
       ? [{ key: "users", icon: <TeamOutlined />, label: "Tài khoản" }]
       : []),
@@ -63,7 +75,7 @@ function Shell() {
             <ExperimentOutlined />
           </span>
           <span className="brand-name">
-            LabChain<small>LAB MANAGEMENT</small>
+            EPU Lab<small>LAB MANAGEMENT</small>
           </span>
         </div>
         <div className="sidebar-caption">KHÔNG GIAN LÀM VIỆC</div>
@@ -72,19 +84,17 @@ function Shell() {
           theme="dark"
           selectedKeys={[key]}
           items={items}
-          onClick={(e) =>
-            navigate(e.key === "audit" ? "/audit/verify" : `/${e.key}`)
-          }
+          onClick={(e) => navigate(`/${e.key}`)}
         />
         <div className="sidebar-bottom">
-          <NodeIndexOutlined />
-          <strong>Ghi nhận. Xác minh.</strong>
+          <ExperimentOutlined />
+          <strong>Quản lý. Tối ưu.</strong>
           <p>
-            Quản lý tập trung.
+            Quản lý thiết bị tập trung.
             <br />
-            Lịch sử có thể đối chiếu.
+            Nhập xuất dữ liệu &amp; AI OCR.
           </p>
-          <Tag color="green">Hardhat · Local EVM</Tag>
+          <Tag color="green">FastAPI · AI OCR</Tag>
         </div>
       </Layout.Sider>
       <Layout>
@@ -113,7 +123,8 @@ function Shell() {
               <Route path="/dashboard" element={<Dashboard />} />
               <Route path="/equipment/*" element={<EquipmentPage />} />
               <Route path="/loans/*" element={<LoansPage />} />
-              <Route path="/audit/verify" element={<VerifyPage />} />
+              <Route path="/contact" element={<ContactPage />} />
+              <Route path="/profile" element={<ProfilePage />} />
               <Route
                 path="/users"
                 element={
@@ -128,7 +139,7 @@ function Shell() {
             </Routes>
           </Suspense>
           <footer className="app-footer">
-            <span>LabChain · Hệ thống quản lý thiết bị phòng Lab</span>
+            <span>EPU Lab · Hệ thống quản lý thiết bị phòng Lab</span>
             <span>Thiết kế cho học tập & khám phá</span>
           </footer>
         </Layout.Content>
@@ -138,16 +149,29 @@ function Shell() {
 }
 function SpaceUser() {
   const { user } = useAuth();
+  const navigate = useNavigate();
+  const avatarUrl = useAvatarUrl(user?.avatar_path);
   return (
-    <div className="user-block">
-      <Avatar style={{ background: "#e9eee5", color: "#2c5142" }}>
+    <button
+      type="button"
+      className="user-block user-block-btn"
+      aria-label="Mở thông tin cá nhân"
+      onClick={() => navigate("/profile")}
+    >
+      <Avatar
+        src={avatarUrl || undefined}
+        style={{ background: "#e9eee5", color: "#2c5142" }}
+      >
         {user?.full_name.split(" ").at(-1)?.slice(0, 1)}
       </Avatar>
       <span>
         <b>{user?.full_name}</b>
-        <small>{user && roles[user.role]}</small>
+        <small>
+          {user && roles[user.role]}
+          {user?.student_code ? ` · ${user.student_code}` : ""}
+        </small>
       </span>
-    </div>
+    </button>
   );
 }
 export default function App() {

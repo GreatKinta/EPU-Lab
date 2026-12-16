@@ -3,6 +3,9 @@ export interface User {
   id: string;
   full_name: string;
   email: string;
+  student_code?: string | null;
+  phone?: string | null;
+  avatar_path?: string | null;
   role: Role;
   is_active: boolean;
   created_at: string;
@@ -47,23 +50,25 @@ export interface ImportResult {
 }
 export type LoanStatus =
   "PENDING" | "APPROVED" | "BORROWED" | "RETURNED" | "REJECTED" | "CANCELLED";
-export interface ChainTransaction {
+export interface LoanStudent {
   id: string;
-  event_type: string;
-  operation_id: string;
-  data_hash: string;
-  tx_hash: string | null;
-  block_number: number | null;
-  status: string;
-  error_message: string | null;
+  full_name: string;
+  email: string;
+  student_code?: string | null;
+  phone?: string | null;
 }
 export interface Loan {
   id: string;
   code: string;
   student_id: string;
+  student?: LoanStudent | null;
+  approved_by_name?: string | null;
   status: LoanStatus;
   requested_at: string;
   due_at: string;
+  approved_at?: string | null;
+  handed_over_at?: string | null;
+  returned_at?: string | null;
   created_at: string;
   rejection_reason: string | null;
   items: {
@@ -72,11 +77,36 @@ export interface Loan {
     name: string;
     quantity: number;
     unit: string;
+    unit_price?: string;
   }[];
-  transactions: ChainTransaction[];
   timeline?: {
     action: string;
     created_at: string;
     details: Record<string, unknown>;
   }[];
+}
+export type ContactCategory =
+  | "GENERAL"
+  | "EQUIPMENT_ISSUE"
+  | "LOAN_SUPPORT"
+  | "OTHER";
+export type ContactStatus = "OPEN" | "IN_PROGRESS" | "RESOLVED";
+export interface ContactMessage {
+  id: string;
+  user_id: string;
+  sender_name: string;
+  sender_email?: string | null;
+  sender_student_code?: string | null;
+  sender_phone?: string | null;
+  category: ContactCategory;
+  subject: string;
+  message: string;
+  equipment_code?: string | null;
+  status: ContactStatus;
+  staff_reply?: string | null;
+  handled_by?: string | null;
+  handled_by_name?: string | null;
+  resolved_at?: string | null;
+  created_at: string;
+  updated_at: string;
 }

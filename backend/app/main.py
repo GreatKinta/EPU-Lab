@@ -11,15 +11,15 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from app.core.config import get_settings
 from app.core.db import engine
 from app.core.errors import AppError
-from app.infrastructure.blockchain.router import router as blockchain_router
 from app.modules.ai.router import router as ai_router
 from app.modules.borrowing.router import router as borrowing_router
+from app.modules.contact.router import router as contact_router
 from app.modules.identity.router import router as identity_router
 from app.modules.inventory.router import router as inventory_router
 from app.modules.reporting.router import router as reporting_router
 
 settings = get_settings()
-app = FastAPI(title="LabChain API", version="0.1.0")
+app = FastAPI(title="EPU Lab API", version="0.1.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,
@@ -100,10 +100,7 @@ def ready():
 
 app.include_router(identity_router, prefix="/api/v1")
 app.include_router(inventory_router, prefix="/api/v1")
-
 app.include_router(borrowing_router, prefix="/api/v1")
 app.include_router(reporting_router, prefix="/api/v1")
-
-app.include_router(blockchain_router, prefix="/api/v1")
-
 app.include_router(ai_router, prefix="/api/v1")
+app.include_router(contact_router, prefix="/api/v1")

@@ -5,7 +5,6 @@ from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 from test_inventory import create
 
-from app.infrastructure.blockchain.models import OutboxEvent
 from app.main import app
 from app.modules.borrowing.models import Loan
 from app.modules.inventory.models import Equipment
@@ -53,7 +52,6 @@ def test_full_workflow_rbac_history_double_commands(client, accounts, db):
     assert command(client, accounts, item, "return").status_code == 409
     db.expire_all()
     assert db.get(Equipment, equipment["id"]).quantity_reserved == 0
-    assert db.scalar(select(func.count()).select_from(OutboxEvent)) == 2
     assert (
         client.delete(f"/api/v1/equipment/{equipment['id']}", headers=accounts["staff"]).status_code
         == 200
@@ -68,7 +66,6 @@ def test_approval_rollback_and_cancel(client, accounts, db):
     item, _ = loan(client, accounts, [(first, 1), (second, 1)])
     assert command(client, accounts, item, "approve").status_code == 409
     assert db.get(Equipment, first["id"]).quantity_reserved == 0
-    assert db.scalar(select(func.count()).select_from(OutboxEvent)) == 0
     assert command(client, accounts, item, "cancel", role="student").status_code == 200
     assert command(client, accounts, item, "approve").status_code == 409
     good, _ = loan(client, accounts, [(first, 1)])
@@ -125,7 +122,6 @@ def test_postgres_concurrent_approvals(client, accounts, db):
     assert sorted(statuses) == [200, 409]
     assert db.get(Equipment, equipment["id"]).quantity_reserved == 1
     assert db.scalar(select(func.count()).select_from(Loan).where(Loan.status == "APPROVED")) == 1
-    assert db.scalar(select(func.count()).select_from(OutboxEvent)) == 1
 
 
 def test_postgres_double_return(client, accounts, db):

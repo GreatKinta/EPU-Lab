@@ -1,22 +1,24 @@
 import { Alert, Button, Card, Col, Row, Statistic, Table, Tag } from "antd";
 import {
   ArrowRightOutlined,
+  CheckCircleOutlined,
   ClockCircleOutlined,
   ExperimentOutlined,
-  SafetyCertificateOutlined,
   SwapOutlined,
 } from "@ant-design/icons";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { api, date } from "../lib/api";
+import type { LoanStatus } from "../lib/types";
 import { useAuth } from "./auth";
+import { loanColors, loanLabels } from "./LoansPage";
 interface Summary {
   equipment_count: number;
   available_units: number;
   active_loans: number;
   pending_loans: number;
   overdue_loans: number;
-  confirmed_transactions: number;
+  returned_loans: number;
   recent_loans: { id: string; code: string; status: string; due_at: string }[];
   popular_equipment: { name: string; quantity: number }[];
 }
@@ -49,7 +51,7 @@ export default function Dashboard() {
       </div>
       <div className="dashboard-banner">
         <div>
-          <Tag color="green">LABCHAIN / WORKSPACE</Tag>
+          <Tag color="green">EPU LAB / WORKSPACE</Tag>
           <h2>
             Thực hành hôm nay.
             <br />
@@ -96,10 +98,10 @@ export default function Dashboard() {
             note: "Cần theo dõi và nhận trả",
           },
           {
-            title: "Giao dịch đã xác nhận",
-            value: data?.confirmed_transactions,
-            icon: <SafetyCertificateOutlined />,
-            note: "Hardhat · Local Blockchain",
+            title: "Phiếu đã hoàn trả",
+            value: data?.returned_loans,
+            icon: <CheckCircleOutlined />,
+            note: "Đã kiểm tra & hoàn tất nhập kho",
           },
         ].map((x) => (
           <Col xs={24} sm={12} xl={6} key={x.title}>
@@ -139,7 +141,9 @@ export default function Dashboard() {
                 {
                   title: "Trạng thái",
                   dataIndex: "status",
-                  render: (v: string) => <Tag>{v}</Tag>,
+                  render: (v: LoanStatus) => (
+                    <Tag color={loanColors[v]}>{loanLabels[v] || v}</Tag>
+                  ),
                 },
                 { title: "Hạn trả", dataIndex: "due_at", render: date },
               ]}

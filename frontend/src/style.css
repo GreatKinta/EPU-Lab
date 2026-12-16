@@ -611,11 +611,6 @@ kbd {
 .timeline-panel {
   margin-top: 24px;
 }
-.chain-hash {
-  font-family: monospace;
-  overflow-wrap: anywhere;
-  font-size: 11px;
-}
 .loan-actions {
   display: flex;
   flex-wrap: wrap;
@@ -696,5 +691,142 @@ kbd {
   * {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+.user-block-btn {
+  background: transparent;
+  border: 0;
+  padding: 6px 10px;
+  border-radius: 10px;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.15s ease;
+}
+.user-block-btn:hover {
+  background: #f1f5ed;
+}
+.profile-avatar-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+.toolbar-filters {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  flex: 1;
+}
+.equipment-thumb {
+  flex-shrink: 0;
+  width: 40px;
+  height: 42px;
+  object-fit: cover;
+  border-radius: 9px;
+  border: 1px solid #e2e8dc;
+  background: #f2f5ec;
+}
+.contact-reply-box {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #eef4e7;
+  border: 1px solid #dce6d2;
+  color: #264335;
+  font-size: 12px;
+}
+.print-only {
+  display: none;
+}
+@media print {
+  @page {
+    size: A4;
+    margin: 14mm;
+  }
+  body {
+    background: #fff !important;
+    color: #000 !important;
+  }
+  .sidebar,
+  .topbar,
+  .app-footer,
+  .no-print,
+  .ant-message,
+  .ant-typography-copy {
+    display: none !important;
+  }
+  .main-content {
+    padding: 0 !important;
+  }
+  .loan-receipt-card {
+    border: 0 !important;
+    box-shadow: none !important;
+  }
+  .loan-receipt-card .ant-card-body {
+    padding: 0 !important;
+  }
+  .print-only {
+    display: block !important;
+  }
+  .print-slip-header {
+    display: flex !important;
+    justify-content: space-between;
+    align-items: flex-start;
+    border-bottom: 2px solid #163f32;
+    padding-bottom: 10px;
+    margin-bottom: 16px;
+  }
+  .print-slip-org strong {
+    display: block;
+    font-size: 14px;
+    color: #163f32;
+  }
+  .print-slip-org span,
+  .print-slip-meta span {
+    display: block;
+    font-size: 11px;
+    color: #333;
+  }
+  .print-slip-meta {
+    text-align: right;
+  }
+  .print-slip-title {
+    text-align: center;
+    margin-bottom: 14px;
+  }
+  .print-slip-title h2 {
+    margin: 0 0 4px;
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+  }
+  .print-slip-title p {
+    margin: 0;
+    font-size: 11px;
+    color: #555;
+  }
+  .print-signatures {
+    display: grid !important;
+    grid-template-columns: 1fr 1fr;
+    gap: 32px;
+    margin-top: 32px;
+    padding-bottom: 16px;
+    text-align: center;
+    page-break-inside: avoid;
+  }
+  .print-signatures strong {
+    display: block;
+    font-size: 12px;
+  }
+  .print-signatures p {
+    margin: 4px 0 0;
+    font-size: 11px;
+    font-style: italic;
+    color: #555;
+  }
+  .print-sig-space {
+    height: 64px;
   }
 }

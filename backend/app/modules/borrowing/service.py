@@ -10,6 +10,7 @@ from app.core.errors import AppError
 from app.modules.audit.models import AuditLog
 from app.modules.audit.service import record
 from app.modules.borrowing.models import Loan, LoanItem
+from app.modules.identity.models import User
 from app.modules.inventory import service as inventory
 from app.modules.inventory.models import Equipment
 
@@ -28,7 +29,8 @@ def get_loan(db, loan_id, user, lock=False):
 
 
 def create(db, body, actor, request_key=None):
-    if body.due_at <= utcnow():
+    now = utcnow()
+    if body.due_at <= now:
         raise AppError(422, "INVALID_DUE_DATE", "Hạn trả phải sau thời điểm gửi yêu cầu")
     normalized = body.model_dump(mode="json")
     normalized["items"] = sorted(normalized["items"], key=lambda x: x["equipment_id"])
@@ -36,8 +38,6 @@ def create(db, body, actor, request_key=None):
     fingerprint = sha256(json.dumps(normalized, sort_keys=True).encode()).hexdigest()
     if request_key:
         # Serialize same-user creation to avoid duplicate concurrent idempotency keys.
-        from app.modules.identity.models import User
-
         db.scalar(select(User).where(User.id == actor.id).with_for_update())
         existing = db.scalar(
             select(Loan).where(Loan.student_id == actor.id, Loan.request_key == request_key)
@@ -53,6 +53,7 @@ def create(db, body, actor, request_key=None):
     loan = Loan(
         code=f"LOAN-{uuid4().hex[:12].upper()}",
         student_id=actor.id,
+        requested_at=now,
         due_at=body.due_at,
         request_key=request_key,
         request_hash=fingerprint,
@@ -129,10 +130,6 @@ def transition(db, loan_id, action, actor, body=None):
         before,
         {"status": target, "due_at": loan.due_at.isoformat(), "reason": loan.rejection_reason},
     )
-    if action in ("approve", "return"):
-        from app.infrastructure.blockchain.service import enqueue
-
-        enqueue(db, loan, "BorrowApproved" if action == "approve" else "EquipmentReturned", now)
     return loan
 
 
@@ -154,6 +151,20 @@ def present(db, loan, full=False):
             "updated_at",
         ]
     }
+    student = db.get(User, loan.student_id)
+    approver = db.get(User, loan.approved_by) if loan.approved_by else None
+    result["student"] = (
+        {
+            "id": student.id,
+            "full_name": student.full_name,
+            "email": student.email,
+            "student_code": student.student_code,
+            "phone": student.phone,
+        }
+        if student
+        else None
+    )
+    result["approved_by_name"] = approver.full_name if approver else None
     result["items"] = []
     for line in loan.items:
         item = db.get(Equipment, line.equipment_id)
@@ -164,33 +175,9 @@ def present(db, loan, full=False):
                 "name": item.name,
                 "quantity": line.quantity,
                 "unit": item.unit,
+                "unit_price": str(item.price),
             }
         )
-    from app.infrastructure.blockchain.models import BlockchainTransaction
-
-    transactions = list(
-        db.scalars(
-            select(BlockchainTransaction)
-            .where(BlockchainTransaction.loan_id == loan.id)
-            .order_by(BlockchainTransaction.created_at)
-        )
-    )
-    result["transactions"] = [
-        {
-            key: getattr(tx, key)
-            for key in [
-                "id",
-                "event_type",
-                "operation_id",
-                "data_hash",
-                "tx_hash",
-                "block_number",
-                "status",
-                "error_message",
-            ]
-        }
-        for tx in transactions
-    ]
     if full:
         result["timeline"] = [
             {"action": event.action, "created_at": event.created_at, "details": event.after_json}

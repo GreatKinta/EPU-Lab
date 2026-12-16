@@ -35,7 +35,9 @@ def parse(lines):
     text = "\n".join(x["text"] for x in lines)
     # Suggestions come only from observed text. No invented type, quantities or price.
     code = re.search(
-        r"(?:model|s/n|serial|mã)\s*[:#]?\s*([A-Za-z0-9][A-Za-z0-9._-]{1,79})", text, re.IGNORECASE
+        r"(?:model|s/n|serial|mã)(?:\s+(?:no\.?|number|số|thiết\s*bị|máy))?\s*[:#]?\s*([A-Za-z0-9][A-Za-z0-9._-]{1,79})",
+        text,
+        re.IGNORECASE,
     )
     return {
         "name": lines[0]["text"][:200] if lines else None,

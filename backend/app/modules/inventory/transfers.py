@@ -1,4 +1,5 @@
 import json
+import math
 import xml.etree.ElementTree as ET
 from io import BytesIO
 from zipfile import BadZipFile, ZipFile
@@ -15,6 +16,7 @@ from app.modules.inventory.models import Equipment
 from app.modules.inventory.schemas import EquipmentCreate
 
 FIELDS = list(EquipmentCreate.model_fields)
+TEXT_FIELDS = {"code", "name", "product_type", "unit", "description"}
 MIMES = {
     "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     "json": "application/json",
@@ -22,11 +24,33 @@ MIMES = {
 }
 
 
+def _reject_nan_constant(val: str):
+    raise ValueError(f"Unsupported JSON constant: {val}")
+
+
+def _normalize_xlsx_cell(header: str, value):
+    if value is None:
+        return None
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, float):
+        if not math.isfinite(value):
+            raise ValueError("Số không hợp lệ")
+        if header == "price":
+            return f"{value:.2f}"
+        if header in TEXT_FIELDS:
+            return str(int(value)) if value.is_integer() else str(value)
+        return value
+    if isinstance(value, int) and header in TEXT_FIELDS:
+        return str(value)
+    return value
+
+
 def decode(content, format):
     limit = get_settings().max_import_rows
     try:
         if format == "json":
-            rows = json.loads(content)
+            rows = json.loads(content, parse_constant=_reject_nan_constant)
             if not isinstance(rows, list):
                 raise ValueError("JSON phải là một mảng")
         elif format == "xml":
@@ -60,7 +84,13 @@ def decode(content, format):
                     if any(v is not None for v in row):
                         if any(v is not None for v in row[len(headers) :]):
                             raise ValueError("Có dữ liệu ngoài các cột đã khai báo")
-                        rows.append(dict(zip(headers, row[: len(headers)], strict=True)))
+                        padded = list(row[: len(headers)]) + [None] * max(0, len(headers) - len(row))
+                        rows.append(
+                            {
+                                h: _normalize_xlsx_cell(h, v)
+                                for h, v in zip(headers, padded, strict=True)
+                            }
+                        )
             finally:
                 workbook.close()
         else:

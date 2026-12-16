@@ -3,7 +3,6 @@ from sqlalchemy import func, select
 
 from app.core.db import utcnow
 from app.core.security import CurrentUser, Db
-from app.infrastructure.blockchain.models import BlockchainTransaction
 from app.modules.audit.models import AuditLog
 from app.modules.borrowing.models import Loan, LoanItem
 from app.modules.borrowing.service import scoped
@@ -28,15 +27,8 @@ def summary(db: Db, user: CurrentUser):
         .join(Loan, Loan.id == LoanItem.loan_id)
         .where(Loan.status.in_(["APPROVED", "BORROWED", "RETURNED"]))
     )
-    tx = (
-        select(func.count())
-        .select_from(BlockchainTransaction)
-        .join(Loan)
-        .where(BlockchainTransaction.status == "CONFIRMED")
-    )
     if user.role == "student":
         popular = popular.where(Loan.student_id == user.id)
-        tx = tx.where(Loan.student_id == user.id)
     rows = db.execute(
         popular.group_by(Equipment.id, Equipment.name)
         .order_by(func.sum(LoanItem.quantity).desc(), Equipment.name)
@@ -54,7 +46,7 @@ def summary(db: Db, user: CurrentUser):
         "active_loans": count(["APPROVED", "BORROWED"]),
         "pending_loans": count(["PENDING"]),
         "overdue_loans": count(["BORROWED"], True),
-        "confirmed_transactions": db.scalar(tx),
+        "returned_loans": count(["RETURNED"]),
         "recent_loans": [
             {"id": x.id, "code": x.code, "status": x.status, "due_at": x.due_at}
             for x in db.scalars(query.order_by(Loan.created_at.desc()).limit(5))

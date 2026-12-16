@@ -22,7 +22,7 @@ for host in hosts:
         continue
     entries.append(f'        - "{host}:{ip}"')
 text = "services:\n"
-for service in ["backend", "ocr-init", "migrate", "frontend", "hardhat-node"]:
+for service in ["backend", "ocr-init", "migrate", "frontend"]:
     text += (
         f"  {service}:\n    build:\n      extra_hosts:\n" + "\n".join(entries) + "\n"
     )
