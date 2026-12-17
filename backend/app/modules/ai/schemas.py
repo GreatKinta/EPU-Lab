@@ -48,3 +48,40 @@ class ChatResponse(BaseModel):
     cards: list[ChatCard] = Field(default_factory=list)
     suggestions: list[str] = Field(default_factory=list)
     requires_confirmation: bool = True
+
+
+class DetectedCode(BaseModel):
+    format: str
+    value: str
+
+
+class ExistingEquipmentMatch(BaseModel):
+    id: str
+    code: str
+    name: str
+    product_type: str
+    quantity_available: int
+    quantity_total: int
+    unit: str
+    price: str
+    description: str | None = None
+
+
+class ScanSuggestions(BaseModel):
+    name: str | None = None
+    code_candidate: str | None = None
+    product_type: str | None = None
+    unit: str | None = None
+    description: str | None = None
+
+
+class ScanResponse(BaseModel):
+    engine: str
+    mode_used: Literal["vision", "barcode", "ocr", "fallback"]
+    raw_text: str = ""
+    confidence: float | None = None
+    detected_codes: list[DetectedCode] = Field(default_factory=list)
+    existing_match: ExistingEquipmentMatch | None = None
+    suggestions: ScanSuggestions
+    requires_confirmation: bool = True
+    warning: str

@@ -46,6 +46,7 @@ import type {
 import { readColumns, useShortcuts } from "../lib/shortcuts";
 import { useAuth } from "./auth";
 import OcrAssistant from "./OcrAssistant";
+import type { ScanApplyValues } from "./OcrAssistant";
 
 function useEquipmentImage(item: Equipment) {
   const [url, setUrl] = useState("");
@@ -139,6 +140,27 @@ export default function EquipmentPage() {
     setImagePreview(url);
     return () => URL.revokeObjectURL(url);
   }, [imageFile]);
+  function openExistingById(id: string) {
+    api<Equipment>(`/equipment/${id}`)
+      .then((found) => {
+        setOpen(false);
+        setDetail(found);
+      })
+      .catch((e) => message.error(e.message));
+  }
+  function createFromScan(values: ScanApplyValues, scanFile?: File | null) {
+    if (!canEdit) return;
+    setEditing(null);
+    form.resetFields();
+    form.setFieldsValue({
+      quantity_total: 1,
+      price: "0",
+      unit: "cái",
+      ...values,
+    });
+    setImageFile(scanFile || null);
+    setOpen(true);
+  }
   function showForm(item: Equipment | null = null) {
     if (!canEdit) return;
     setEditing(item);
@@ -500,6 +522,12 @@ export default function EquipmentPage() {
             />
           </div>
           <div className="toolbar-actions">
+            <OcrAssistant
+              triggerMode="button"
+              canCreate={canEdit}
+              apply={canEdit ? createFromScan : undefined}
+              onOpenExisting={(match) => openExistingById(match.id)}
+            />
             <Dropdown
               trigger={["click"]}
               popupRender={() => (
@@ -691,7 +719,11 @@ export default function EquipmentPage() {
           </Space>
         }
       >
-        <OcrAssistant apply={(values) => form.setFieldsValue(values)} />
+        <OcrAssistant
+          apply={(values) => form.setFieldsValue(values)}
+          onUseImage={(f) => setImageFile(f)}
+          onOpenExisting={(match) => openExistingById(match.id)}
+        />
         <Form
           form={form}
           layout="vertical"

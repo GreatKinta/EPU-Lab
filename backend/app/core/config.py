@@ -21,7 +21,9 @@ class Settings(BaseSettings):
     ai_chat_enabled: bool = True
     ai_provider: Literal["gemini", "openai_compatible"] = "gemini"
     ai_api_key: str = ""
-    ai_model: str = "gemini-flash-lite-latest"
+    ai_fallback_api_keys: str = ""
+    ai_model: str = "gemini-3.1-flash-lite"
+    ai_fallback_models: str = "gemini-3.5-flash-lite,gemini-flash-lite-latest,gemini-3-flash-preview"
     ai_base_url: str = ""
     ai_timeout_seconds: float = Field(default=25.0, ge=2.0, le=120.0)
     demo_password: str = ""

@@ -32,9 +32,11 @@ Liên hệ & báo hỏng thiết bị (`/contact`):
 
 `POST /ai/ocr/equipment`: multipart file ảnh, `staff`/`admin`; trả `raw_text`, `confidence`, `suggestions`, `requires_confirmation`. Không ghi thiết bị. OCR chưa bật/model chưa cài trả 503 có mã cụ thể.
 
+`POST /ai/scan/equipment?mode=auto|vision|barcode|ocr`: multipart file ảnh (mọi người dùng đăng nhập, giới hạn 15 lượt/phút/người dùng). Kết hợp giải mã QR Code / Barcode 1D bằng OpenCV 5.0, tra cứu thiết bị trùng trong PostgreSQL (`existing_match`), nhận diện ảnh sản phẩm thật ra đầy đủ thông số kỹ thuật (`name`, `code_candidate`, `product_type`, `unit`, `description`) bằng AI Vision (Gemini / OpenAI-compatible) và tự động fallback sang EasyOCR cục bộ khi mất mạng/thiếu API key. Luôn trả `requires_confirmation: true` và không tự ghi DB.
+
 Trợ lý AI Chatbot (Hybrid Gemini / OpenAI-compatible + Trợ lý DB nội bộ):
 - `GET /ai/chat/status` (mọi người dùng đăng nhập): kiểm tra trạng thái bật/tắt, model đang cấu hình (`llm_configured` không bao giờ lộ `AI_API_KEY`) và danh sách `quick_prompts` theo vai trò.
-- `POST /ai/chat` (mọi người dùng đăng nhập, giới hạn 20 lượt/phút/người dùng): nhận `{ "message": "...", "history": [...] }`, truy vấn dữ liệu thật từ PostgreSQL đúng phạm vi RBAC của người dùng, tổng hợp bằng LLM (nếu có `AI_API_KEY` trong `.env`) hoặc tự động chuyển sang Trợ lý DB nội bộ khi thiếu key/lỗi mạng/hết quota; trả `reply`, `engine`, `mode`, `cards` (kèm nút điều hướng điền sẵn biểu mẫu), `suggestions` và `requires_confirmation: true` (không tự ghi DB).
+- `POST /ai/chat` (mọi người dùng đăng nhập, giới hạn 20 lượt/phút/người dùng): nhận `{ "message": "...", "history": [...] }`, truy vấn dữ liệu thật từ PostgreSQL đúng phạm vi RBAC của người dùng, tổng hợp bằng LLM (hỗ trợ đa khóa `AI_API_KEY` + `AI_FALLBACK_API_KEYS` tự động chuyển tức thì kèm cooldown 60 giây khi gặp 429/503/timeout, và chuỗi model dự phòng `AI_FALLBACK_MODELS`) hoặc tự động chuyển sang Trợ lý DB nội bộ khi thiếu key/lỗi mạng; trả `reply`, `engine`, `mode`, `cards` (kèm nút điều hướng điền sẵn biểu mẫu), `suggestions` và `requires_confirmation: true` (không tự ghi DB).
 
 `/dashboard/summary` và `/audit/events` lọc quyền; `admin` có `/users` GET/POST và `/users/{id}` PATCH. Người dùng không thể tự khóa/hạ quyền tài khoản admin đang dùng.
 

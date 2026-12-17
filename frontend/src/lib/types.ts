@@ -143,3 +143,35 @@ export interface ChatResponse {
   suggestions: string[];
   requires_confirmation: boolean;
 }
+export interface DetectedCode {
+  format: string;
+  value: string;
+}
+export interface ExistingEquipmentMatch {
+  id: string;
+  code: string;
+  name: string;
+  product_type: string;
+  quantity_available: number;
+  quantity_total: number;
+  unit: string;
+  price: string;
+  description?: string | null;
+}
+export interface EquipmentScanResult {
+  engine: string;
+  mode_used: "vision" | "barcode" | "ocr" | "fallback";
+  raw_text: string;
+  confidence: number | null;
+  detected_codes: DetectedCode[];
+  existing_match: ExistingEquipmentMatch | null;
+  suggestions: {
+    name: string | null;
+    code_candidate: string | null;
+    product_type: string | null;
+    unit: string | null;
+    description: string | null;
+  };
+  requires_confirmation: boolean;
+  warning: string;
+}

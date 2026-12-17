@@ -5,6 +5,14 @@ from datetime import datetime, timedelta, timezone
 import httpx
 
 from app.core.config import get_settings
+from app.modules.ai.provider import (
+    call_gemini,
+    call_openai_compatible,
+    llm_configured,
+)
+from app.modules.ai.provider import (
+    extract_gemini_text as _extract_gemini_text,
+)
 from app.modules.ai.schemas import ChatRequest, ChatResponse
 from app.modules.ai.tools import (
     LAB_POLICY,
@@ -12,6 +20,8 @@ from app.modules.ai.tools import (
     gather_context,
     quick_prompts_for,
 )
+
+__all__ = ["_extract_gemini_text", "chat_reply", "llm_configured"]
 
 logger = logging.getLogger(__name__)
 VN_TZ = timezone(timedelta(hours=7))
@@ -51,31 +61,7 @@ def _fmt_vn_time(iso_str: str | None) -> str:
         return iso_str
 
 
-def _extract_gemini_text(payload: dict) -> str:
-    candidates = payload.get("candidates") or []
-    if not candidates:
-        return ""
-    parts = (candidates[0].get("content") or {}).get("parts") or []
-    texts = [
-        str(part.get("text", ""))
-        for part in parts
-        if part.get("text") and not part.get("thought")
-    ]
-    return "\n".join(texts).strip()
-
-
 def _call_gemini(settings, system_prompt: str, body: ChatRequest) -> tuple[str, str]:
-    base = (
-        settings.ai_base_url.rstrip("/")
-        if settings.ai_base_url.strip()
-        else "https://generativelanguage.googleapis.com/v1beta"
-    )
-    candidates = [settings.ai_model]
-    if not settings.ai_base_url.strip():
-        for backup in ("gemini-flash-lite-latest", "gemini-3.5-flash-lite", "gemini-flash-latest"):
-            if backup not in candidates:
-                candidates.append(backup)
-
     contents = [
         {
             "role": "model" if turn.role == "assistant" else "user",
@@ -89,41 +75,11 @@ def _call_gemini(settings, system_prompt: str, body: ChatRequest) -> tuple[str, 
         "contents": contents,
         "generationConfig": {"temperature": 0.3, "maxOutputTokens": 650},
     }
-    headers = {"x-goog-api-key": settings.ai_api_key.strip()}
-    last_error = "Không nhận được phản hồi từ Gemini API"
-
-    with httpx.Client(timeout=settings.ai_timeout_seconds) as client:
-        for model in candidates:
-            url = f"{base}/models/{model}:generateContent"
-            resp = client.post(url, headers=headers, json=payload)
-            if resp.status_code == 200:
-                text = _extract_gemini_text(resp.json())
-                if text:
-                    return text, f"Gemini AI ({model})"
-                last_error = "Gemini trả về nội dung trống"
-                continue
-            if resp.status_code in (404, 503):
-                last_error = f"Model {model} tạm thời không khả dụng (HTTP {resp.status_code})"
-                continue
-            if resp.status_code == 429:
-                raise RuntimeError("Gemini API tạm hết hạn mức lượt gọi (HTTP 429)")
-            if resp.status_code in (401, 403):
-                raise RuntimeError("API key Gemini không hợp lệ hoặc bị từ chối quyền")
-            raise RuntimeError(f"Gemini API trả mã lỗi HTTP {resp.status_code}")
-
-    raise RuntimeError(last_error)
+    text, model = call_gemini(settings, payload)
+    return text, f"Gemini AI ({model})"
 
 
 def _call_openai_compatible(settings, system_prompt: str, body: ChatRequest) -> tuple[str, str]:
-    base = (
-        settings.ai_base_url.rstrip("/")
-        if settings.ai_base_url.strip()
-        else "https://api.openai.com/v1"
-    )
-    url = f"{base}/chat/completions"
-    headers = {"Content-Type": "application/json"}
-    if settings.ai_api_key.strip():
-        headers["Authorization"] = f"Bearer {settings.ai_api_key.strip()}"
     messages = [{"role": "system", "content": system_prompt}]
     for turn in body.history[-6:]:
         messages.append({"role": turn.role, "content": turn.content})
@@ -134,19 +90,8 @@ def _call_openai_compatible(settings, system_prompt: str, body: ChatRequest) -> 
         "temperature": 0.3,
         "max_tokens": 650,
     }
-    with httpx.Client(timeout=settings.ai_timeout_seconds) as client:
-        resp = client.post(url, headers=headers, json=payload)
-    if resp.status_code == 429:
-        raise RuntimeError("AI API tạm hết hạn mức lượt gọi (HTTP 429)")
-    if resp.status_code in (401, 403):
-        raise RuntimeError("API key không hợp lệ hoặc bị từ chối quyền")
-    if resp.status_code != 200:
-        raise RuntimeError(f"AI API trả mã lỗi HTTP {resp.status_code}")
-    choices = resp.json().get("choices") or []
-    text = str((choices[0].get("message") or {}).get("content") or "").strip() if choices else ""
-    if not text:
-        raise RuntimeError("AI API trả về nội dung trống")
-    return text, f"AI Assistant ({settings.ai_model})"
+    text, model = call_openai_compatible(settings, payload)
+    return text, f"AI Assistant ({model})"
 
 
 def _format_local_reply(intents: set[str], context: dict, user) -> str:
@@ -257,12 +202,6 @@ def _format_local_reply(intents: set[str], context: dict, user) -> str:
         )
 
     return "\n\n".join(sections) if sections else "Mình chưa tìm thấy thông tin phù hợp. Bạn thử hỏi cụ thể tên thiết bị hoặc trạng thái phiếu mượn nhé."
-
-
-def llm_configured(settings) -> bool:
-    if settings.ai_provider == "gemini":
-        return bool(settings.ai_api_key.strip())
-    return bool(settings.ai_api_key.strip() or settings.ai_base_url.strip())
 
 
 def _guardrail_reply(reason: str, user) -> ChatResponse:

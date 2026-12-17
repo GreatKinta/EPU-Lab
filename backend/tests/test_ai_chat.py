@@ -6,24 +6,29 @@ from test_borrowing import command, loan
 from test_inventory import create
 
 from app.core.config import get_settings
+from app.modules.ai import provider
 from app.modules.ai import router as ai_router
 
 
 @pytest.fixture(autouse=True)
 def reset_chat_state(monkeypatch):
     ai_router._chat_attempts.clear()
+    provider.reset_cooldowns()
     monkeypatch.setenv("AI_API_KEY", "")
+    monkeypatch.setenv("AI_FALLBACK_API_KEYS", "")
     monkeypatch.setenv("AI_PROVIDER", "gemini")
     monkeypatch.setenv("AI_BASE_URL", "")
     monkeypatch.setenv("AI_CHAT_ENABLED", "true")
     get_settings.cache_clear()
     yield
     ai_router._chat_attempts.clear()
+    provider.reset_cooldowns()
     get_settings.cache_clear()
 
 
 def test_chat_status_role_prompts_and_no_secret_leak(client, accounts, monkeypatch):
     monkeypatch.setenv("AI_API_KEY", "super-secret-demo-key")
+    monkeypatch.setenv("AI_FALLBACK_API_KEYS", "super-secret-backup-key")
     get_settings.cache_clear()
 
     stu = client.get("/api/v1/ai/chat/status", headers=accounts["student"])
@@ -31,6 +36,7 @@ def test_chat_status_role_prompts_and_no_secret_leak(client, accounts, monkeypat
     assert stu.status_code == 200 and stf.status_code == 200
     assert stu.json()["llm_configured"] is True
     assert "super-secret-demo-key" not in stu.text
+    assert "super-secret-backup-key" not in stu.text
     assert stu.json()["quick_prompts"] != stf.json()["quick_prompts"]
 
 
@@ -295,3 +301,62 @@ def test_guardrail_blocks_off_topic_and_prompt_injection_without_calling_llm(
     assert ok.status_code == 200
     assert "Guardrail" not in ok.json()["engine"]
     assert "/profile" in ok.json()["reply"]
+
+
+def test_instant_api_key_failover_and_cooldown_skip(client, accounts, monkeypatch):
+    create(client, accounts, code="KEY-01", name="Arduino Uno R3", product_type="Vi điều khiển")
+    monkeypatch.setenv("AI_API_KEY", "primary-key-congested")
+    monkeypatch.setenv("AI_FALLBACK_API_KEYS", "backup-key-healthy")
+    monkeypatch.setenv("AI_MODEL", "gemini-3.1-flash-lite")
+    monkeypatch.setenv("AI_FALLBACK_MODELS", "gemini-3.5-flash-lite")
+    get_settings.cache_clear()
+
+    calls: list[tuple[str, str]] = []
+
+    class FakeFailoverClient:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def post(self, url, headers=None, json=None):
+            key = headers["x-goog-api-key"]
+            calls.append((url.split("/models/")[1].split(":")[0], key))
+            if key == "primary-key-congested":
+                return httpx.Response(503, json={"error": {"message": "Overloaded"}})
+            return httpx.Response(
+                200,
+                json={
+                    "candidates": [
+                        {"content": {"parts": [{"text": "Kho còn Arduino Uno R3 (KEY-01)."}]}}
+                    ]
+                },
+            )
+
+    monkeypatch.setattr(httpx, "Client", FakeFailoverClient)
+
+    # First call: primary key hits 503 -> immediately switches to backup key on SAME fast model!
+    r1 = client.post(
+        "/api/v1/ai/chat",
+        json={"message": "còn Arduino không?"},
+        headers=accounts["student"],
+    )
+    assert r1.status_code == 200 and r1.json()["mode"] == "llm"
+    assert calls == [
+        ("gemini-3.1-flash-lite", "primary-key-congested"),
+        ("gemini-3.1-flash-lite", "backup-key-healthy"),
+    ]
+
+    # Second call: primary key is in cooldown -> goes STRAIGHT to backup key without retrying primary!
+    calls.clear()
+    r2 = client.post(
+        "/api/v1/ai/chat",
+        json={"message": "còn Arduino không?"},
+        headers=accounts["student"],
+    )
+    assert r2.status_code == 200 and r2.json()["mode"] == "llm"
+    assert calls == [("gemini-3.1-flash-lite", "backup-key-healthy")]
