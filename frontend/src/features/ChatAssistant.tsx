@@ -137,11 +137,6 @@ export default function ChatAssistant() {
     "Kiểm tra tình trạng phiếu mượn",
     "Giờ mở cửa phòng Lab?",
   ];
-  const latestEngine =
-    [...messages].reverse().find((m) => m.engine)?.engine ||
-    (statusQuery.data?.llm_configured
-      ? `Gemini AI (${statusQuery.data.model})`
-      : "Trợ lý DB nội bộ");
 
   return (
     <div className="chat-widget-root no-print">
@@ -158,7 +153,6 @@ export default function ChatAssistant() {
               </span>
               <div>
                 <strong>Trợ lý AI · EPU Lab</strong>
-                <small>{latestEngine}</small>
               </div>
             </div>
             <Space size={4}>

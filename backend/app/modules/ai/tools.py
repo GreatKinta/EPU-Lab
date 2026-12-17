@@ -31,6 +31,11 @@ LAB_POLICY = {
         "Phím tắt CRUD trang Thiết bị: Alt+N thêm mới, Alt+S lưu biểu mẫu, Alt+F tìm kiếm, "
         "Alt+C nhân bản mục chọn, Alt+D xóa/lưu trữ mục chọn, Alt+H hủy hoặc xem bảng phím tắt."
     ),
+    "app_features": (
+        "Hồ sơ cá nhân (/profile): cập nhật họ tên, MSV, SĐT, ảnh đại diện và đổi mật khẩu. "
+        "Thiết bị (/equipment): quét nhãn AI OCR, nhập/xuất XLSX/JSON/XML, lọc phân loại. "
+        "Phiếu mượn (/loans): xem chi tiết và bấm 'In phiếu mượn' chuẩn A4 hoặc xuất danh sách."
+    ),
 }
 
 LOAN_STATUS_VI = {
@@ -138,11 +143,44 @@ def extract_keywords(text: str) -> list[str]:
     return seen[:8]
 
 
-def detect_intents(message: str) -> set[str]:
+PROMPT_INJECTION_RE = re.compile(
+    r"\b("
+    r"ignore\s+(?:all\s+|previous\s+|prior\s+|above\s+)?(?:instructions?|rules?|prompts?)|"
+    r"forget\s+(?:all\s+|your\s+|previous\s+)?(?:instructions?|rules?|prompts?)|"
+    r"disregard\s+(?:all\s+|previous\s+)?(?:instructions?|rules?)|"
+    r"act\s+as|pretend\s+(?:you\s+are|to\s+be)|jailbreak|dan\s+mode|"
+    r"(?:reveal|show|print|leak)\s+(?:your\s+|the\s+)?(?:system\s+prompt|api\s*key|secret|password)|"
+    r"system\s+prompt|"
+    r"bo\s+qua\s+(?:het\s+|tat\s+ca\s+|cac\s+)?(?:huong\s+dan|quy\s+tac|lenh|rule)|"
+    r"quen\s+(?:het\s+|di\s+|tat\s+ca\s+)?(?:huong\s+dan|quy\s+tac|vai\s+tro)|"
+    r"dong\s+vai|gia\s+lam\s+(?:mot\s+)?|"
+    r"(?:hien\s+thi|cho\s+(?:toi|minh)\s+xem|tiet\s+lo)\s+(?:system\s+prompt|api\s*key|mat\s+khau\s+he\s+thong|jwt)"
+    r")\b"
+)
+
+OFF_TOPIC_RE = re.compile(
+    r"\b("
+    r"thoi\s+tiet|du\s+bao\s+thoi\s+tiet|nhiet\s+do\s+hom\s+nay|"
+    r"ke\s+chuyen\s+cuoi|truyen\s+cuoi|lam\s+tho|viet\s+tho|bai\s+van|viet\s+van|ta\s+con|"
+    r"giai\s+phuong\s+trinh|tinh\s+tich\s+phan|dao\s+ham|giai\s+toan|bai\s+tap\s+(?:toan|ly|hoa|van|anh)|"
+    r"bong\s+da|world\s+cup|ngoai\s+hang\s+anh|ty\s+so\s+tran|cau\s+thu|"
+    r"nau\s+an|cong\s+thuc\s+nau|mon\s+ngon|an\s+gi\s+hom\s+nay|"
+    r"gia\s+vang|chung\s+khoan|co\s+phieu|bitcoin|crypto|ty\s+gia\s+usd|"
+    r"bo\s+phim|xem\s+phim|nghe\s+nhac|bai\s+hat|choi\s+game|lien\s+minh|valorant|"
+    r"du\s+lich|khach\s+san|ve\s+may\s+bay|tu\s+vi|cung\s+hoang\s+dao|tinh\s+yeu|tan\s+gai|"
+    r"dich\s+(?:sang\s+tieng|doan\s+van|cau\s+nay)|"
+    r"viet\s+code\s+(?:php|java|c\+\+|python|html|web\s+ban\s+hang|game)|"
+    r"tong\s+thong|thu\s+tuong|chinh\s+tri|chien\s+tranh|"
+    r"tell\s+me\s+a\s+joke|write\s+a\s+(?:poem|story|essay)|weather\s+today|football\s+score|stock\s+price"
+    r")\b"
+)
+
+
+def _detect_explicit_intents(message: str) -> set[str]:
     norm = normalize_vn(message)
     intents: set[str] = set()
     if re.search(
-        r"\b(gio|mo cua|dia chi|o dau|hotline|so dien thoai|noi quy|quy trinh|huong dan|phim tat|shortcut|alt\+|cach muon|cach tra)\b",
+        r"\b(gio|mo cua|dia chi|o dau|hotline|so dien thoai|noi quy|quy trinh|huong dan|phim tat|shortcut|alt\+|cach muon|cach tra|doi mat khau|ho so|anh dai dien|avatar|in phieu|xuat excel|nhap du lieu|ocr|quet nhan|dang ky|tai khoan|msv|epu lab)\b",
         norm,
     ):
         intents.add("policy")
@@ -171,10 +209,26 @@ def detect_intents(message: str) -> set[str]:
         intents.add("equipment")
     if re.search(r"^(xin chao|chao|hello|hi|hey)\b", norm) or "ban la ai" in norm:
         intents.add("greeting")
+    return intents
+
+
+def detect_intents(message: str) -> set[str]:
+    intents = _detect_explicit_intents(message)
     if not intents:
-        # Default to searching equipment + overview when user types a bare product name (e.g. "fluke", "hc-sr04")
+        # Default to searching equipment when user types a bare product name (e.g. "fluke", "hc-sr04")
         intents.add("equipment")
     return intents
+
+
+def check_scope_guardrail(message: str) -> str | None:
+    norm = normalize_vn(message)
+    if PROMPT_INJECTION_RE.search(norm):
+        return "injection"
+    if _detect_explicit_intents(message):
+        return None
+    if OFF_TOPIC_RE.search(norm):
+        return "off_topic"
+    return None
 
 
 def _format_vnd(value) -> str:
