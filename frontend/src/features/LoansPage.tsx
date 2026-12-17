@@ -67,9 +67,14 @@ export default function LoansPage() {
   const [key, setKey] = useState(crypto.randomUUID());
   useEffect(() => {
     if (isNew) {
+      const prefillId = new URLSearchParams(location.search).get("equipment_id");
       form.resetFields();
       form.setFieldsValue({
-        items: [{ quantity: 1 }],
+        items: [
+          prefillId
+            ? { equipment_id: prefillId, quantity: 1 }
+            : { quantity: 1 },
+        ],
         due_at: new Date(
           Date.now() + 3 * 86400000 - new Date().getTimezoneOffset() * 60000,
         )
@@ -77,8 +82,13 @@ export default function LoansPage() {
           .slice(0, 16),
       });
       setKey(crypto.randomUUID());
+      if (prefillId) {
+        api<Equipment>(`/equipment/${prefillId}`)
+          .then((eq) => setOptionCache((prev) => ({ ...prev, [eq.id]: eq })))
+          .catch(() => {});
+      }
     }
-  }, [isNew]);
+  }, [isNew, location.search]);
   const loans = useQuery({
     queryKey: ["loans", page, status],
     queryFn: () =>

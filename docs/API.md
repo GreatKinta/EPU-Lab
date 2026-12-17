@@ -32,6 +32,10 @@ Liên hệ & báo hỏng thiết bị (`/contact`):
 
 `POST /ai/ocr/equipment`: multipart file ảnh, `staff`/`admin`; trả `raw_text`, `confidence`, `suggestions`, `requires_confirmation`. Không ghi thiết bị. OCR chưa bật/model chưa cài trả 503 có mã cụ thể.
 
+Trợ lý AI Chatbot (Hybrid Gemini / OpenAI-compatible + Trợ lý DB nội bộ):
+- `GET /ai/chat/status` (mọi người dùng đăng nhập): kiểm tra trạng thái bật/tắt, model đang cấu hình (`llm_configured` không bao giờ lộ `AI_API_KEY`) và danh sách `quick_prompts` theo vai trò.
+- `POST /ai/chat` (mọi người dùng đăng nhập, giới hạn 20 lượt/phút/người dùng): nhận `{ "message": "...", "history": [...] }`, truy vấn dữ liệu thật từ PostgreSQL đúng phạm vi RBAC của người dùng, tổng hợp bằng LLM (nếu có `AI_API_KEY` trong `.env`) hoặc tự động chuyển sang Trợ lý DB nội bộ khi thiếu key/lỗi mạng/hết quota; trả `reply`, `engine`, `mode`, `cards` (kèm nút điều hướng điền sẵn biểu mẫu), `suggestions` và `requires_confirmation: true` (không tự ghi DB).
+
 `/dashboard/summary` và `/audit/events` lọc quyền; `admin` có `/users` GET/POST và `/users/{id}` PATCH. Người dùng không thể tự khóa/hạ quyền tài khoản admin đang dùng.
 
 Lỗi nghiệp vụ: `{code,message,details?}`; validation 422, authentication 401, authorization 403, missing 404, conflict 409, file size 413, service unavailable 503.

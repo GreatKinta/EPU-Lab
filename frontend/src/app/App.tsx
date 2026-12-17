@@ -29,6 +29,7 @@ const UsersPage = lazy(() => import("../features/UsersPage"));
 const LoansPage = lazy(() => import("../features/LoansPage"));
 const ProfilePage = lazy(() => import("../features/ProfilePage"));
 const ContactPage = lazy(() => import("../features/ContactPage"));
+const ChatAssistant = lazy(() => import("../features/ChatAssistant"));
 const labels: Record<string, string> = {
   dashboard: "Tổng quan",
   equipment: "Thiết bị",
@@ -144,6 +145,9 @@ function Shell() {
           </footer>
         </Layout.Content>
       </Layout>
+      <Suspense fallback={null}>
+        <ChatAssistant />
+      </Suspense>
     </Layout>
   );
 }

@@ -110,3 +110,36 @@ export interface ContactMessage {
   created_at: string;
   updated_at: string;
 }
+export interface ChatTurn {
+  role: "user" | "assistant";
+  content: string;
+}
+export interface ChatAction {
+  label: string;
+  route: string;
+  kind: "primary" | "default";
+}
+export interface ChatCard {
+  type: "equipment" | "loan" | "contact" | "link";
+  title: string;
+  subtitle: string;
+  badge?: string | null;
+  badge_color?: string | null;
+  actions: ChatAction[];
+}
+export interface ChatStatus {
+  enabled: boolean;
+  provider: string;
+  model: string;
+  llm_configured: boolean;
+  quick_prompts: string[];
+}
+export interface ChatResponse {
+  reply: string;
+  engine: string;
+  mode: "llm" | "fallback";
+  fallback_reason?: string | null;
+  cards: ChatCard[];
+  suggestions: string[];
+  requires_confirmation: boolean;
+}

@@ -1,5 +1,6 @@
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
 from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -17,6 +18,12 @@ class Settings(BaseSettings):
     max_import_rows: int = 1000
     ocr_enabled: bool = False
     ocr_languages: list[str] = ["en", "vi"]
+    ai_chat_enabled: bool = True
+    ai_provider: Literal["gemini", "openai_compatible"] = "gemini"
+    ai_api_key: str = ""
+    ai_model: str = "gemini-flash-lite-latest"
+    ai_base_url: str = ""
+    ai_timeout_seconds: float = Field(default=25.0, ge=2.0, le=120.0)
     demo_password: str = ""
 
     @model_validator(mode="after")

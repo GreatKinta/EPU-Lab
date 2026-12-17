@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Alert,
   App,
@@ -27,6 +27,7 @@ import {
   SendOutlined,
 } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useLocation } from "react-router-dom";
 import { api, date, json } from "../lib/api";
 import type {
   ContactCategory,
@@ -67,12 +68,25 @@ export default function ContactPage() {
   const isStaff = user?.role !== "student";
   const { message } = App.useApp();
   const client = useQueryClient();
+  const location = useLocation();
   const [form] = Form.useForm();
   const [replyForm] = Form.useForm();
   const [page, setPage] = useState(1);
   const [statusFilter, setStatusFilter] = useState<string | undefined>();
   const [categoryFilter, setCategoryFilter] = useState<string | undefined>();
   const [activeItem, setActiveItem] = useState<ContactMessage | null>(null);
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const cat = params.get("category") as ContactCategory | null;
+    const eqCode = params.get("equipment_code");
+    const next: Record<string, string> = {};
+    if (cat && cat in categoryLabels) next.category = cat;
+    if (eqCode) next.equipment_code = eqCode;
+    if (Object.keys(next).length > 0) {
+      form.setFieldsValue(next);
+    }
+  }, [location.search, form]);
 
   const listQuery = useQuery({
     queryKey: ["contact", page, statusFilter, categoryFilter],
