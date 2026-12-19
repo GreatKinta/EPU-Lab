@@ -8,6 +8,60 @@ export interface User {
   avatar_path?: string | null;
   role: Role;
   is_active: boolean;
+  totp_enabled?: boolean;
+  failed_login_attempts?: number;
+  locked_until?: string | null;
+  created_at: string;
+}
+export interface UserSession {
+  id: string;
+  ip_address: string | null;
+  user_agent: string | null;
+  created_at: string;
+  expires_at: string;
+  is_current: boolean;
+}
+export interface AuditChainStatus {
+  valid: boolean;
+  checked_count: number;
+  legacy_unhashed_count: number;
+  first_broken_id: string | null;
+  first_broken_seq: number | null;
+  latest_hash: string | null;
+}
+export interface LockedAccountItem {
+  id: string;
+  email: string;
+  full_name: string;
+  role: Role;
+  failed_login_attempts: number;
+  locked_until: string;
+}
+export interface SecurityOverview {
+  failed_logins_24h: number;
+  critical_alerts_24h: number;
+  access_denied_24h: number;
+  active_sessions: number;
+  total_users: number;
+  totp_enabled_users: number;
+  locked_accounts: LockedAccountItem[];
+  audit_chain: AuditChainStatus;
+}
+export interface SecurityAuditEntry {
+  id: string;
+  actor_email: string | null;
+  actor_name: string | null;
+  entity_type: string;
+  entity_id: string;
+  action: string;
+  severity: "INFO" | "WARNING" | "CRITICAL";
+  ip_address: string | null;
+  user_agent: string | null;
+  chain_seq: number | null;
+  prev_hash: string | null;
+  entry_hash: string | null;
+  before: Record<string, unknown> | null;
+  after: Record<string, unknown> | null;
   created_at: string;
 }
 export interface Page<T> {

@@ -3,7 +3,9 @@ from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+from app.core.password_policy import validate_password_strength
 
 Role = Literal["student", "staff", "admin"]
 STUDENT_CODE_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9._-]*$"
@@ -27,8 +29,26 @@ def _normalize_phone(value, allow_empty=True):
 
 
 class LoginInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     email: str = Field(max_length=254)
     password: str = Field(min_length=1, max_length=128)
+
+
+class TwoFactorLoginInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    mfa_token: str = Field(min_length=10, max_length=2048)
+    code: str = Field(min_length=6, max_length=32)
+
+
+class TwoFactorVerifyInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    code: str = Field(min_length=6, max_length=16)
+
+
+class TwoFactorDisableInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    current_password: str = Field(min_length=1, max_length=128)
+    code: str | None = Field(default=None, min_length=6, max_length=32)
 
 
 class RegisterInput(BaseModel):
@@ -59,6 +79,13 @@ class RegisterInput(BaseModel):
     def normalize_name(cls, value):
         return value.strip() if isinstance(value, str) else value
 
+    @model_validator(mode="after")
+    def check_password(self):
+        validate_password_strength(
+            self.password, email=self.email, student_code=self.student_code
+        )
+        return self
+
 
 class ProfilePatch(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -88,6 +115,11 @@ class PasswordChangeInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
     current_password: str = Field(min_length=1, max_length=128)
     new_password: str = Field(min_length=12, max_length=128)
+
+    @field_validator("new_password")
+    @classmethod
+    def check_strength(cls, value: str) -> str:
+        return validate_password_strength(value)
 
 
 class UserCreate(BaseModel):
@@ -121,6 +153,13 @@ class UserCreate(BaseModel):
     def normalize_name(cls, value):
         return value.strip() if isinstance(value, str) else value
 
+    @model_validator(mode="after")
+    def check_password(self):
+        validate_password_strength(
+            self.password, email=self.email, student_code=self.student_code
+        )
+        return self
+
 
 class UserPatch(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -148,6 +187,13 @@ class UserPatch(BaseModel):
     def normalize_name(cls, value):
         return value.strip() if isinstance(value, str) else value
 
+    @field_validator("password")
+    @classmethod
+    def check_password(cls, value: str | None) -> str | None:
+        if value is not None:
+            return validate_password_strength(value)
+        return value
+
 
 class UserOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -159,4 +205,16 @@ class UserOut(BaseModel):
     full_name: str
     role: Role
     is_active: bool
+    totp_enabled: bool = False
+    failed_login_attempts: int = 0
+    locked_until: datetime | None = None
     created_at: datetime
+
+
+class SessionOut(BaseModel):
+    id: UUID
+    ip_address: str | None = None
+    user_agent: str | None = None
+    created_at: datetime
+    expires_at: datetime
+    is_current: bool = False

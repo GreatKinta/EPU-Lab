@@ -12,6 +12,7 @@ from app.core.config import get_settings
 from app.core.db import engine
 from app.core.errors import AppError
 from app.modules.ai.router import router as ai_router
+from app.modules.audit.service import reset_current_request, set_current_request
 from app.modules.borrowing.router import router as borrowing_router
 from app.modules.contact.router import router as contact_router
 from app.modules.identity.router import router as identity_router
@@ -19,21 +20,33 @@ from app.modules.inventory.router import router as inventory_router
 from app.modules.reporting.router import router as reporting_router
 
 settings = get_settings()
-app = FastAPI(title="EPU Lab API", version="0.1.0")
+_is_dev = settings.app_env == "development"
+app = FastAPI(
+    title="EPU Lab API",
+    version="0.2.0",
+    docs_url="/docs" if _is_dev else None,
+    redoc_url="/redoc" if _is_dev else None,
+    openapi_url="/openapi.json" if _is_dev else None,
+)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,
-    allow_credentials=False,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_credentials=True,
+    allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type", "X-CSRF-Token", "X-Requested-With"],
 )
 
 
 @app.middleware("http")
 async def request_id(request: Request, call_next):
-    response = await call_next(request)
+    req_token = set_current_request(request)
+    try:
+        response = await call_next(request)
+    finally:
+        reset_current_request(req_token)
     response.headers["X-Request-ID"] = str(uuid4())
     response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
     return response
 
 
@@ -76,6 +89,18 @@ async def database_error(request, exc):
         content={
             "code": "DATABASE_UNAVAILABLE",
             "message": "Cơ sở dữ liệu tạm thời không sẵn sàng",
+        },
+    )
+
+
+@app.exception_handler(Exception)
+async def unexpected_error(request: Request, exc: Exception):
+    logging.getLogger(__name__).exception("Unhandled error on %s %s", request.method, request.url.path)
+    return JSONResponse(
+        status_code=500,
+        content={
+            "code": "INTERNAL_ERROR",
+            "message": "Đã xảy ra lỗi hệ thống nội bộ, vui lòng thử lại sau",
         },
     )
 

@@ -7,7 +7,7 @@ COPY . .
 RUN useradd --create-home labchain && mkdir -p /data/uploads /data/ocr && chown -R labchain:labchain /data /app
 USER labchain
 EXPOSE 8000
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--limit-concurrency", "100", "--timeout-keep-alive", "30"]
 
 FROM base AS ocr
 USER root

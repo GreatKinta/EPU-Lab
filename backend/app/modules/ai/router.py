@@ -60,6 +60,7 @@ def _enforce_scan_rate_limit(user_id: str) -> None:
 
 @router.post("/ocr/equipment")
 async def ocr_equipment(actor: Staff, file: UploadFile = File(...)):
+    _enforce_scan_rate_limit(str(actor.id))
     image = validate_image(await read_upload(file), file.content_type)
     return await run_in_threadpool(extract, image)
 

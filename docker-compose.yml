@@ -3,6 +3,8 @@ services:
   postgres:
     image: postgres:17-alpine
     restart: unless-stopped
+    cpus: 1.0
+    mem_limit: 512m
     environment:
       POSTGRES_DB: ${POSTGRES_DB:?Run docker compose -f docker-compose.setup.yml run --rm setup}
       POSTGRES_USER: ${POSTGRES_USER}
@@ -52,6 +54,8 @@ services:
       context: ./backend
       target: ocr
     restart: unless-stopped
+    cpus: 2.0
+    mem_limit: 2560m
     env_file: .env
     environment:
       OCR_ENABLED: "true"
@@ -75,12 +79,17 @@ services:
     image: labchain-frontend:latest
     build: ./frontend
     restart: unless-stopped
+    cpus: 1.0
+    mem_limit: 512m
+    environment:
+      PORT: "80"
+      API_TARGET: "http://backend:8000"
     ports:
       - "${WEB_BIND_ADDRESS:-127.0.0.1}:${WEB_PORT:-5173}:80"
     depends_on:
       backend: {condition: service_healthy}
     healthcheck:
-      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/api/v1/ready"]
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 5s
       timeout: 3s
       retries: 30

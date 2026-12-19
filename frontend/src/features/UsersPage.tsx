@@ -5,16 +5,28 @@ import {
   Form,
   Input,
   Modal,
+  Progress,
   Select,
+  Space,
   Switch,
   Table,
   Tag,
 } from "antd";
-import { PlusOutlined } from "@ant-design/icons";
+import {
+  PlusOutlined,
+  SafetyCertificateOutlined,
+  UnlockOutlined,
+} from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, date, json } from "../lib/api";
+import { evaluatePasswordStrength } from "../lib/password";
 import type { Page, User } from "../lib/types";
 import { useAuth } from "./auth";
+
+function isTemporarilyLocked(item: User): boolean {
+  return Boolean(item.locked_until && new Date(item.locked_until) > new Date());
+}
+
 export default function UsersPage() {
   const { user } = useAuth();
   const { message } = App.useApp();
@@ -23,10 +35,13 @@ export default function UsersPage() {
   const [open, setOpen] = useState(false);
   const [form] = Form.useForm();
   const [editing, setEditing] = useState<User | null>(null);
+  const [passwordDraft, setPasswordDraft] = useState("");
+
   const query = useQuery({
     queryKey: ["users", page],
     queryFn: () => api<Page<User>>(`/users?page=${page}`),
   });
+
   const save = useMutation({
     mutationFn: (values: Record<string, unknown>) => {
       const payload: Record<string, unknown> = {};
@@ -45,17 +60,33 @@ export default function UsersPage() {
     },
     onSuccess: () => {
       setOpen(false);
+      setPasswordDraft("");
       client.invalidateQueries({ queryKey: ["users"] });
       message.success("Đã lưu tài khoản");
     },
     onError: (e) => message.error(e.message),
   });
+
+  const unlock = useMutation({
+    mutationFn: (userId: string) => api(`/users/${userId}/unlock`, json("POST")),
+    onSuccess: () => {
+      client.invalidateQueries({ queryKey: ["users"] });
+      client.invalidateQueries({ queryKey: ["security-overview"] });
+      message.success("Đã mở khóa tài khoản thành công");
+    },
+    onError: (e) => message.error((e as Error).message),
+  });
+
   function show(item: User | null) {
     setEditing(item);
+    setPasswordDraft("");
     form.resetFields();
     form.setFieldsValue(item || { role: "student" });
     setOpen(true);
   }
+
+  const pwStrength = evaluatePasswordStrength(passwordDraft);
+
   return (
     <>
       <div className="page-heading">
@@ -63,7 +94,8 @@ export default function UsersPage() {
           <span className="eyebrow">QUẢN TRỊ HỆ THỐNG</span>
           <h1>Tài khoản</h1>
           <p className="muted">
-            Cấp tài khoản và quản lý quyền truy cập phòng Lab.
+            Cấp tài khoản, quản lý quyền truy cập, trạng thái 2FA và mở khóa tài
+            khoản bị tạm khóa bảo mật.
           </p>
         </div>
         <Button
@@ -78,6 +110,7 @@ export default function UsersPage() {
         rowKey="id"
         loading={query.isFetching}
         dataSource={query.data?.items}
+        scroll={{ x: 920 }}
         columns={[
           { title: "Họ tên", dataIndex: "full_name" },
           {
@@ -98,15 +131,46 @@ export default function UsersPage() {
             render: (v: string) => <Tag>{v}</Tag>,
           },
           {
-            title: "Hoạt động",
-            dataIndex: "is_active",
-            render: (v: boolean) => (v ? "Đang hoạt động" : "Đã khóa"),
+            title: "Bảo mật & Trạng thái",
+            render: (_: unknown, item: User) => (
+              <Space wrap size={4}>
+                {!item.is_active ? (
+                  <Tag color="default">Đã vô hiệu hóa</Tag>
+                ) : isTemporarilyLocked(item) ? (
+                  <Tag color="red">
+                    Tạm khóa ({item.failed_login_attempts || 5} lần sai)
+                  </Tag>
+                ) : (
+                  <Tag color="green">Hoạt động</Tag>
+                )}
+                {item.totp_enabled && (
+                  <Tag color="blue" icon={<SafetyCertificateOutlined />}>
+                    2FA
+                  </Tag>
+                )}
+              </Space>
+            ),
           },
           { title: "Ngày tạo", dataIndex: "created_at", render: date },
           {
             title: "Thao tác",
             render: (_: unknown, item: User) => (
-              <Button onClick={() => show(item)}>Chỉnh sửa</Button>
+              <Space>
+                <Button size="small" onClick={() => show(item)}>
+                  Chỉnh sửa
+                </Button>
+                {isTemporarilyLocked(item) && (
+                  <Button
+                    size="small"
+                    type="primary"
+                    icon={<UnlockOutlined />}
+                    loading={unlock.isPending}
+                    onClick={() => unlock.mutate(item.id)}
+                  >
+                    Mở khóa
+                  </Button>
+                )}
+              </Space>
             ),
           },
         ]}
@@ -121,7 +185,10 @@ export default function UsersPage() {
       <Modal
         title={editing ? "Chỉnh sửa tài khoản" : "Thêm tài khoản"}
         open={open}
-        onCancel={() => setOpen(false)}
+        onCancel={() => {
+          setOpen(false);
+          setPasswordDraft("");
+        }}
         onOk={() => form.submit()}
         confirmLoading={save.isPending}
       >
@@ -180,12 +247,33 @@ export default function UsersPage() {
           <Form.Item
             name="password"
             label={
-              editing ? "Mật khẩu mới (để trống để giữ nguyên)" : "Mật khẩu"
+              editing
+                ? "Mật khẩu mới (để trống để giữ nguyên · sẽ thu hồi phiên cũ)"
+                : "Mật khẩu (tối thiểu 12 ký tự)"
             }
             rules={[{ required: !editing, min: 12, max: 128 }]}
           >
-            <Input.Password autoComplete="new-password" />
+            <Input.Password
+              autoComplete="new-password"
+              onChange={(e) => setPasswordDraft(e.target.value)}
+            />
           </Form.Item>
+          {passwordDraft && (
+            <div style={{ marginTop: -12, marginBottom: 14 }}>
+              <Progress
+                percent={pwStrength.percent}
+                strokeColor={pwStrength.color}
+                showInfo={false}
+                size="small"
+              />
+              <div style={{ fontSize: 12 }}>
+                <strong style={{ color: pwStrength.color }}>
+                  Độ mạnh: {pwStrength.label}
+                </strong>{" "}
+                <span className="muted">· {pwStrength.hint}</span>
+              </div>
+            </div>
+          )}
           <Form.Item name="role" label="Vai trò">
             <Select
               disabled={editing?.id === user?.id}

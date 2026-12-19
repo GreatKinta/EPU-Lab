@@ -460,6 +460,10 @@ def test_user_profile_update_password_change_and_avatar(client, accounts, db):
         headers=auth1,
     )
     assert ok_pw.status_code == 200
+    assert ok_pw.json().get("access_token")
+    # OWASP ASVS §3.3.3: old JWT issued before password change is immediately revoked
+    assert client.get("/api/v1/auth/me", headers=auth1).status_code == 401
+    auth1 = {"Authorization": f"Bearer {ok_pw.json()['access_token']}"}
     db.expire_all()
     saved_user = db.get(User, uid1)
     assert saved_user.password_hash.startswith("$argon2id$")

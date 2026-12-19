@@ -1,6 +1,6 @@
-# LabChain
+# EPU Lab
 
-Quản lý mượn/trả thiết bị phòng Lab, giao diện tiếng Việt. React + TypeScript + Ant Design + TanStack Query; FastAPI + SQLAlchemy + Alembic + PostgreSQL; OCR EasyOCR CPU.
+Quản lý mượn/trả thiết bị phòng Lab, giao diện tiếng Việt. Kiến trúc **Frontend Node.js 24 (Express BFF) + React/TypeScript/Ant Design ↔ Backend FastAPI REST API** + SQLAlchemy + Alembic + PostgreSQL + EasyOCR CPU + Gemini AI (Chatbot & Vision/QR Scanner).
 
 ## Chạy toàn bộ bằng Docker
 
@@ -24,11 +24,12 @@ Windows PowerShell, tại thư mục dự án:
 
 Windows có thể nhấp đúp `setup-windows.bat`. Hai file setup dùng được cả lần đầu và mỗi lần mở lại, tự mở trình duyệt khi dịch vụ sẵn sàng. Script giữ nguyên `.env`, dữ liệu trong volume và mật khẩu tài khoản hiện có.
 
-Script tạo `.env` bằng Python **trong container**, giữ nguyên file nếu đã tồn tại, build image và chờ dịch vụ sẵn sàng. Migration, seed demo và tải/kiểm tra model OCR en/vi đều tự động. Frontend là bản build React được Nginx phục vụ; API được proxy qua `/api/` cùng địa chỉ web.
+Script tạo `.env` bằng Python **trong container**, giữ nguyên file nếu đã tồn tại, build image và chờ dịch vụ sẵn sàng. Migration, seed demo và tải/kiểm tra model OCR en/vi đều tự động. Frontend là máy chủ **Node.js 24 + Express BFF** phục vụ bản build React SPA và reverse-proxy streaming toàn bộ REST API qua `/api/` cùng địa chỉ web.
 
-- Giao diện: http://localhost:5173
-- API/OpenAPI trực tiếp: http://localhost:8000/docs
-- Health/readiness qua web: http://localhost:5173/api/v1/ready
+- Giao diện (Node.js Express BFF): http://localhost:5173
+- Healthcheck Node.js BFF: http://localhost:5173/healthz · Runtime info: http://localhost:5173/bff/info
+- API/OpenAPI trực tiếp (FastAPI REST API): http://localhost:8000/docs
+- Health/readiness Backend qua BFF: http://localhost:5173/api/v1/ready
 - Tài khoản: `admin@labchain.local`, `staff@labchain.local`, `student@labchain.local`
 - Mật khẩu demo: `DEMO_PASSWORD` trong `.env` được tạo riêng cho máy. Seed không đổi mật khẩu tài khoản đã tồn tại.
 
@@ -43,7 +44,19 @@ docker compose up --build -d --wait --wait-timeout 600
 docker compose ps -a
 ```
 
-Để máy khác trong LAN truy cập, đặt `WEB_BIND_ADDRESS=0.0.0.0` và `WEB_PORT=5173` trong `.env`, chạy lại script rồi mở `http://IP_MAY_CHU:5173`. API qua Nginx dùng cùng origin nên không cần đổi URL trong frontend. DB và API trực tiếp vẫn bind localhost.
+Để máy khác trong LAN truy cập, đặt `WEB_BIND_ADDRESS=0.0.0.0` và `WEB_PORT=5173` trong `.env`, chạy lại script rồi mở `http://IP_MAY_CHU:5173`. REST API đi qua Node.js Express BFF cùng origin nên không cần đổi URL trong frontend. DB và API trực tiếp vẫn bind localhost.
+
+### Phiên bản & Rollback kiến trúc
+
+- **v2 (hiện tại — nhánh `v2-nodejs-frontend`)**: Frontend chạy trên **Node.js 24 + Express BFF** kết nối **Backend FastAPI REST API**.
+- **v1 (phiên bản cũ — tag `v1-react-nginx` / nhánh `archive/v1`)**: Frontend phục vụ bằng Nginx tĩnh.
+- Cả 2 phiên bản dùng chung volume dữ liệu (`postgres_data`, `uploads`, `ocr_models`), có thể quay lại v1 bất cứ lúc nào mà không mất dữ liệu:
+
+```powershell
+git checkout archive/v1
+docker compose build frontend
+docker compose up --pull never -d --wait
+```
 
 Dữ liệu DB, ảnh tải lên và model OCR nằm trong named volumes. Chuyển **mã nguồn** sang máy mới tạo môi trường độc lập; muốn chuyển dữ liệu đang dùng, xem [hướng dẫn triển khai và sao lưu](docs/OPERATIONS.md). Không chép `node_modules`, `.venv` hoặc `runtime/compose.build-dns.yml` sang máy khác.
 
