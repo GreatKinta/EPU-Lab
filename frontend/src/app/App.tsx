@@ -5,6 +5,7 @@ import {
   CustomerServiceOutlined,
   ExperimentOutlined,
   LogoutOutlined,
+  SafetyCertificateOutlined,
   SwapOutlined,
   TeamOutlined,
   UserOutlined,
@@ -26,6 +27,7 @@ import {
 const EquipmentPage = lazy(() => import("../features/EquipmentPage"));
 const Dashboard = lazy(() => import("../features/Dashboard"));
 const UsersPage = lazy(() => import("../features/UsersPage"));
+const SecurityPage = lazy(() => import("../features/SecurityPage"));
 const LoansPage = lazy(() => import("../features/LoansPage"));
 const ProfilePage = lazy(() => import("../features/ProfilePage"));
 const ContactPage = lazy(() => import("../features/ContactPage"));
@@ -37,6 +39,7 @@ const labels: Record<string, string> = {
   contact: "Liên hệ & Hỗ trợ",
   profile: "Thông tin cá nhân",
   users: "Tài khoản",
+  security: "An ninh & Nhật ký",
 };
 const roles = {
   admin: "Quản trị viên",
@@ -60,7 +63,14 @@ function Shell() {
     },
     { key: "profile", icon: <UserOutlined />, label: "Thông tin cá nhân" },
     ...(user.role === "admin"
-      ? [{ key: "users", icon: <TeamOutlined />, label: "Tài khoản" }]
+      ? [
+          { key: "users", icon: <TeamOutlined />, label: "Tài khoản" },
+          {
+            key: "security",
+            icon: <SafetyCertificateOutlined />,
+            label: "An ninh & Nhật ký",
+          },
+        ]
       : []),
   ];
   return (
@@ -89,13 +99,13 @@ function Shell() {
         />
         <div className="sidebar-bottom">
           <ExperimentOutlined />
-          <strong>Quản lý. Tối ưu.</strong>
+          <strong>Quản lý. An toàn.</strong>
           <p>
             Quản lý thiết bị tập trung.
             <br />
-            Nhập xuất dữ liệu &amp; AI OCR.
+            AI Vision &amp; Bảo mật OWASP.
           </p>
-          <Tag color="green">FastAPI · AI OCR</Tag>
+          <Tag color="green">Node.js BFF · FastAPI</Tag>
         </div>
       </Layout.Sider>
       <Layout>
@@ -109,7 +119,7 @@ function Shell() {
             type="text"
             aria-label="Đăng xuất"
             icon={<LogoutOutlined />}
-            onClick={logout}
+            onClick={() => void logout()}
           />
         </Layout.Header>
         <Layout.Content className="main-content">
@@ -136,12 +146,22 @@ function Shell() {
                   )
                 }
               />
+              <Route
+                path="/security"
+                element={
+                  user.role === "admin" ? (
+                    <SecurityPage />
+                  ) : (
+                    <Navigate to="/dashboard" />
+                  )
+                }
+              />
               <Route path="*" element={<Navigate to="/dashboard" replace />} />
             </Routes>
           </Suspense>
           <footer className="app-footer">
             <span>EPU Lab · Hệ thống quản lý thiết bị phòng Lab</span>
-            <span>Thiết kế cho học tập & khám phá</span>
+            <span>Thiết kế cho học tập &amp; thực hành web an toàn</span>
           </footer>
         </Layout.Content>
       </Layout>

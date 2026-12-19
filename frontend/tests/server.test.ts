@@ -90,6 +90,18 @@ describe("Node.js Express BFF server", () => {
         return;
       }
 
+      if (url === "/api/v1/auth/login" && req.method === "POST") {
+        res.writeHead(200, {
+          "Content-Type": "application/json",
+          "Set-Cookie": [
+            "epulab_refresh=secret-opaque; HttpOnly; Path=/api/v1/auth; SameSite=Lax",
+            "epulab_csrf=csrf-token-123; Path=/; SameSite=Lax",
+          ],
+        });
+        res.end(JSON.stringify({ ok: true, cookieReceived: req.headers["cookie"] || "" }));
+        return;
+      }
+
       res.writeHead(404, { "Content-Type": "application/json" });
       res.end(JSON.stringify({ detail: "Not found" }));
     });
@@ -240,6 +252,67 @@ describe("Node.js Express BFF server", () => {
 
       const healthRes = await fetch(`http://127.0.0.1:${tempPort}/healthz`);
       expect(healthRes.status).toBe(503);
+    } finally {
+      await closeServer(tempServer);
+    }
+  });
+
+  it("sets CSP, Permissions-Policy, conditional HSTS on HTTPS, and forwards Set-Cookie/Cookie", async () => {
+    const httpRes = await fetch(`${bffBaseUrl}/`);
+    expect(httpRes.headers.get("content-security-policy")).toContain("script-src 'self'");
+    expect(httpRes.headers.get("content-security-policy")).toContain("object-src 'none'");
+    expect(httpRes.headers.get("permissions-policy")).toContain("camera=(self)");
+    expect(httpRes.headers.get("strict-transport-security")).toBeNull();
+
+    const httpsRes = await fetch(`${bffBaseUrl}/`, {
+      headers: { "X-Forwarded-Proto": "https" },
+    });
+    expect(httpsRes.headers.get("strict-transport-security")).toContain("max-age=31536000");
+
+    const loginRes = await fetch(`${bffBaseUrl}/api/v1/auth/login`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Cookie: "epulab_csrf=csrf-token-123",
+      },
+      body: JSON.stringify({}),
+    });
+    expect(loginRes.status).toBe(200);
+    const setCookies = loginRes.headers.getSetCookie();
+    expect(setCookies.some((c) => c.includes("epulab_refresh=") && c.includes("HttpOnly"))).toBe(
+      true,
+    );
+    expect(setCookies.some((c) => c.includes("epulab_csrf="))).toBe(true);
+    const body = await loginRes.json();
+    expect(body.cookieReceived).toContain("epulab_csrf=csrf-token-123");
+  });
+
+  it("enforces BFF sliding-window rate limits with 429 and Retry-After", async () => {
+    const limitedApp = createApp({
+      distDir: tmpDistDir,
+      apiTarget: `http://127.0.0.1:${(backendServer.address() as AddressInfo).port}`,
+      enableLogging: false,
+      rateLimit: { enabled: true, windowMs: 60_000, authMax: 2, apiMax: 10 },
+    });
+    const tempServer = http.createServer(limitedApp);
+    const tempPort = await listen(tempServer);
+    try {
+      for (let i = 0; i < 2; i++) {
+        const ok = await fetch(`http://127.0.0.1:${tempPort}/api/v1/auth/login`, {
+          method: "POST",
+          headers: { "CF-Connecting-IP": "198.51.100.77" },
+        });
+        expect(ok.status).toBe(200);
+        expect(ok.headers.get("x-ratelimit-limit")).toBe("2");
+      }
+      const blocked = await fetch(`http://127.0.0.1:${tempPort}/api/v1/auth/login`, {
+        method: "POST",
+        headers: { "CF-Connecting-IP": "198.51.100.77" },
+      });
+      expect(blocked.status).toBe(429);
+      expect(Number(blocked.headers.get("retry-after"))).toBeGreaterThanOrEqual(1);
+      const data = await blocked.json();
+      expect(data.code).toBe("RATE_LIMIT");
     } finally {
       await closeServer(tempServer);
     }

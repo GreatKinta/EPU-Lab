@@ -1,5 +1,12 @@
 import type { IncomingMessage, RequestListener } from "node:http";
 
+export interface RateLimitOptions {
+  enabled?: boolean;
+  windowMs?: number;
+  authMax?: number;
+  apiMax?: number;
+}
+
 export interface CreateAppOptions {
   distDir?: string;
   apiTarget?: string;
@@ -7,6 +14,7 @@ export interface CreateAppOptions {
   proxyTimeoutMs?: number;
   healthTimeoutMs?: number;
   enableLogging?: boolean;
+  rateLimit?: RateLimitOptions;
 }
 
 export function normalizeIp(ip: string): string;
