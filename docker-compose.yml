@@ -3,6 +3,8 @@ services:
   postgres:
     image: postgres:17-alpine
     restart: unless-stopped
+    cpus: 1.0
+    mem_limit: 512m
     environment:
       POSTGRES_DB: ${POSTGRES_DB:?Run docker compose -f docker-compose.setup.yml run --rm setup}
       POSTGRES_USER: ${POSTGRES_USER}
@@ -52,6 +54,8 @@ services:
       context: ./backend
       target: ocr
     restart: unless-stopped
+    cpus: 2.0
+    mem_limit: 2560m
     env_file: .env
     environment:
       OCR_ENABLED: "true"
@@ -75,6 +79,8 @@ services:
     image: labchain-frontend:latest
     build: ./frontend
     restart: unless-stopped
+    cpus: 1.0
+    mem_limit: 512m
     environment:
       PORT: "80"
       API_TARGET: "http://backend:8000"

@@ -229,14 +229,17 @@ export function createApp(options = {}) {
     });
   });
 
-  // BFF-level sliding-window rate limiting + 6 MiB upload guard before hitting FastAPI
+  // BFF-level sliding-window rate limiting, X-Real-IP forwarding, + 6 MiB upload guard
   app.use("/api", (req, res, next) => {
+    const clientIp = extractClientIp(req);
+    // Set X-Real-IP on req.headers BEFORE http-proxy runs so Expect: 100-continue clients still forward IP
+    req.headers["x-real-ip"] = clientIp;
+
     if (rateLimitEnabled) {
-      const ip = extractClientIp(req);
       const fullPath = req.originalUrl.split("?")[0];
       const isAuthSensitive = req.method === "POST" && AUTH_RATE_LIMIT_PATHS.has(fullPath);
       const limitMax = isAuthSensitive ? authRateMax : apiRateMax;
-      const result = isAuthSensitive ? authLimiter(ip) : apiLimiter(ip);
+      const result = isAuthSensitive ? authLimiter(clientIp) : apiLimiter(clientIp);
       res.setHeader("X-RateLimit-Limit", String(limitMax));
       res.setHeader("X-RateLimit-Remaining", String(result.remaining));
       if (!result.allowed) {

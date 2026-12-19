@@ -191,14 +191,17 @@ def security_audit(
     if action and action.strip():
         filters.append(AuditLog.action == action.strip())
     if q and q.strip():
-        pattern = f"%{q.strip()}%"
+        escaped = (
+            q.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        )
+        pattern = f"%{escaped}%"
         filters.append(
             or_(
-                AuditLog.action.ilike(pattern),
-                AuditLog.ip_address.ilike(pattern),
-                AuditLog.entity_type.ilike(pattern),
-                User.email.ilike(pattern),
-                User.full_name.ilike(pattern),
+                AuditLog.action.ilike(pattern, escape="\\"),
+                AuditLog.ip_address.ilike(pattern, escape="\\"),
+                AuditLog.entity_type.ilike(pattern, escape="\\"),
+                User.email.ilike(pattern, escape="\\"),
+                User.full_name.ilike(pattern, escape="\\"),
             )
         )
 

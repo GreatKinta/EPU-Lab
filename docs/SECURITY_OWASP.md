@@ -56,7 +56,12 @@ Hệ thống tách biệt rõ 4 vùng tin cậy (Trust Boundaries):
    ```powershell
    .\scripts\security_scan.ps1
    ```
-   Trình chiếu kết quả `bandit` (SAST), `npm audit` (SCA) và toàn bộ 10 bài test tấn công OWASP trong `test_security_owasp.py` đều xanh.
+   Trình chiếu kết quả `bandit` (SAST), `npm audit` (SCA) và toàn bộ 12 bài test tấn công OWASP trong `test_security_owasp.py` đều xanh.
+2. **Demo bắn thử trực tiếp SQL Injection & HTTP Flood (DoS 2 tầng)**:
+   ```powershell
+   .\scripts\demo_sqli_ddos.ps1
+   ```
+   Trình chiếu trực tiếp 6 kịch bản SQLi / `ORDER BY` / LIKE wildcard (`%%%%`) bị vô hiệu hóa, 30 request HTTP Flood bị chặn lần lượt ở FastAPI (từ req #11, `429`) và Node.js Express BFF (từ req #26, `429` kèm `Retry-After`), và payload bom >6 MiB bị chặn ngay tại BFF (`413`). Kết hợp giới hạn CPU/RAM Docker (`512m`/`2560m`/`512m`) và Uvicorn `--limit-concurrency 100`.
 2. **Demo trực tiếp Brute-force → Account Lockout → Mở khóa trên Dashboard**:
    - Đăng nhập sai 5 lần liên tiếp vào tài khoản sinh viên → hệ thống trả `423 Locked` (chặn cả mật khẩu đúng trong thời gian khóa).
    - Đăng nhập Admin → mở mục **An ninh & Nhật ký (`/security`)** → thấy cảnh báo `CRITICAL: AccountLocked`, bấm **Mở khóa** → sinh viên đăng nhập lại bình thường.

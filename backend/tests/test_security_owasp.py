@@ -510,3 +510,11 @@ def test_a04_a09_contact_rate_limit_and_automatic_ip_in_business_audit(client, a
     assert logs.status_code == 200
     assert logs.json()["total"] >= 1
     assert logs.json()["items"][0]["ip_address"] == "testclient"
+
+    # LIKE wildcard DoS payload (%%%%) is safely escaped and must NOT dump all audit rows
+    wild = client.get(
+        "/api/v1/security/audit?q=%25%25%25%25",
+        headers=accounts["admin"],
+    )
+    assert wild.status_code == 200
+    assert wild.json()["total"] == 0
