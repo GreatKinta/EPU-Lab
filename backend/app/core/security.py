@@ -64,7 +64,7 @@ def issue_mfa_token(user: User) -> str:
     )
 
 
-def verify_mfa_token(token: str, db: Session) -> User:
+def verify_mfa_token_with_jti(token: str, db: Session) -> tuple[User, str]:
     try:
         payload = jwt.decode(
             token,
@@ -72,18 +72,23 @@ def verify_mfa_token(token: str, db: Session) -> User:
             algorithms=["HS256"],
             audience="labchain-mfa",
             issuer="labchain",
-            options={"require": ["sub", "exp", "iat", "purpose", "tv"]},
+            options={"require": ["sub", "jti", "exp", "iat", "purpose", "tv"]},
         )
         if payload.get("purpose") != "mfa_challenge":
             raise ValueError()
         user = db.get(User, UUID(payload["sub"]))
         if not user or not user.is_active or int(payload["tv"]) != int(user.token_version or 1):
             raise ValueError()
-        return user
+        return user, str(payload["jti"])
     except (jwt.InvalidTokenError, ValueError, TypeError, KeyError):
         raise AppError(
             401, "MFA_TOKEN_INVALID", "Phiên xác thực 2FA đã hết hạn, vui lòng đăng nhập lại"
         ) from None
+
+
+def verify_mfa_token(token: str, db: Session) -> User:
+    user, _ = verify_mfa_token_with_jti(token, db)
+    return user
 
 
 def generate_refresh_token() -> str:

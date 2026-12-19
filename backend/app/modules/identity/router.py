@@ -25,7 +25,7 @@ from app.core.security import (
     password_hash,
     set_auth_cookies,
     verify_csrf,
-    verify_mfa_token,
+    verify_mfa_token_with_jti,
 )
 from app.core.totp import (
     build_otpauth_uri,
@@ -36,6 +36,7 @@ from app.core.totp import (
     generate_totp_secret,
     hash_backup_code,
     verify_totp,
+    verify_totp_step,
 )
 from app.infrastructure.files.storage import (
     delete_image,
@@ -65,8 +66,33 @@ _attempts = defaultdict(deque)
 _register_attempts = defaultdict(deque)
 _password_attempts = defaultdict(deque)
 _mfa_attempts = defaultdict(deque)
+_used_mfa_jtis: dict[str, float] = {}
+_used_totp_steps: dict[tuple[str, int], float] = {}
 _lock = Lock()
 _dummy_hash = password_hash.hash("timing-only-password-not-a-user")
+
+
+def _consume_mfa_jti(jti: str) -> bool:
+    now = monotonic()
+    with _lock:
+        for k in [key for key, exp in _used_mfa_jtis.items() if exp < now]:
+            del _used_mfa_jtis[k]
+        if jti in _used_mfa_jtis:
+            return False
+        _used_mfa_jtis[jti] = now + 310.0
+        return True
+
+
+def _consume_totp_step(user_id: str, step: int) -> bool:
+    now = monotonic()
+    key = (user_id, step)
+    with _lock:
+        for k in [entry for entry, exp in _used_totp_steps.items() if exp < now]:
+            del _used_totp_steps[k]
+        if key in _used_totp_steps:
+            return False
+        _used_totp_steps[key] = now + 95.0
+        return True
 
 
 def _client_key(request: Request) -> str:
@@ -233,7 +259,7 @@ def login(body: LoginInput, request: Request, response: Response, db: Db):
 @router.post("/auth/login/2fa")
 def login_2fa(body: TwoFactorLoginInput, request: Request, response: Response, db: Db):
     _check_rate_limit(_mfa_attempts, _client_key(request), 10)
-    token_user = verify_mfa_token(body.mfa_token, db)
+    token_user, mfa_jti = verify_mfa_token_with_jti(body.mfa_token, db)
     user = db.get(User, token_user.id, with_for_update=True)
     if not user or not user.is_active or not user.totp_enabled or not user.totp_secret_encrypted:
         raise AppError(401, "MFA_TOKEN_INVALID", "Phiên xác thực 2FA không hợp lệ")
@@ -253,7 +279,8 @@ def login_2fa(body: TwoFactorLoginInput, request: Request, response: Response, d
         raise AppError(500, "TOTP_CONFIG_ERROR", "Lỗi cấu hình mã xác thực 2FA") from None
 
     used_backup = False
-    ok = verify_totp(secret, body.code, window=1)
+    matched_step = verify_totp_step(secret, body.code, window=1)
+    ok = matched_step is not None
     if not ok:
         matched_backup, remaining = consume_backup_code(body.code, user.totp_backup_hashes)
         if matched_backup:
@@ -264,6 +291,40 @@ def login_2fa(body: TwoFactorLoginInput, request: Request, response: Response, d
     if not ok:
         _record_failed_attempt(db, user, request, "totp")
         raise AppError(401, "INVALID_2FA_CODE", "Mã xác thực 2FA hoặc mã dự phòng không đúng")
+
+    # OWASP ASVS §2.8.3: block single-use MFA token replay and same-step TOTP replay
+    if not _consume_mfa_jti(mfa_jti):
+        record(
+            db,
+            user,
+            "security",
+            user.id,
+            "TwoFactorReplayBlocked",
+            after={"reason": "mfa_token_replayed"},
+            request=request,
+            severity="WARNING",
+        )
+        db.commit()
+        raise AppError(
+            401, "MFA_TOKEN_REPLAY", "Phiên xác thực 2FA đã được sử dụng, vui lòng đăng nhập lại"
+        )
+    if matched_step is not None and not _consume_totp_step(str(user.id), matched_step):
+        record(
+            db,
+            user,
+            "security",
+            user.id,
+            "TwoFactorReplayBlocked",
+            after={"reason": "totp_code_replayed", "step": matched_step},
+            request=request,
+            severity="WARNING",
+        )
+        db.commit()
+        raise AppError(
+            401,
+            "TOTP_CODE_REPLAY",
+            "Mã 6 số này vừa được sử dụng, vui lòng chờ mã mới sau 30 giây",
+        )
 
     user.failed_login_attempts = 0
     user.locked_until = None
@@ -388,6 +449,27 @@ def refresh_session(request: Request, response: Response, db: Db):
         )
         clear_auth_cookies(resp, request)
         return resp
+
+    if user and user.locked_until and user.locked_until > now:
+        record(
+            db,
+            user,
+            "security",
+            user.id,
+            "RefreshBlockedLocked",
+            after={"email": user.email, "locked_until": user.locked_until.isoformat()},
+            request=request,
+            severity="WARNING",
+        )
+        db.commit()
+        return JSONResponse(
+            status_code=423,
+            content={
+                "code": "ACCOUNT_LOCKED",
+                "message": "Tài khoản đang bị tạm khóa bảo mật, không thể làm mới phiên.",
+                "details": None,
+            },
+        )
 
     if not user or not user.is_active or session.expires_at <= now:
         session.revoked_at = now
@@ -673,6 +755,12 @@ def disable_2fa(
         raise AppError(400, "TWO_FACTOR_NOT_ENABLED", "Tài khoản chưa bật xác thực 2 lớp")
     if not password_hash.verify(body.current_password, user.password_hash):
         raise AppError(400, "INVALID_CURRENT_PASSWORD", "Mật khẩu hiện tại không đúng")
+    if body.code and user.totp_secret_encrypted:
+        secret = decrypt_secret(user.totp_secret_encrypted, get_settings().jwt_secret)
+        if not verify_totp(secret, body.code, window=1):
+            matched_backup, _ = consume_backup_code(body.code, user.totp_backup_hashes)
+            if not matched_backup:
+                raise AppError(400, "INVALID_2FA_CODE", "Mã xác thực 2FA không đúng")
 
     user.totp_enabled = False
     user.totp_secret_encrypted = None

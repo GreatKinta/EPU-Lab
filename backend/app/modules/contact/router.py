@@ -1,3 +1,6 @@
+from collections import defaultdict, deque
+from threading import Lock
+from time import monotonic
 from uuid import UUID
 
 from fastapi import APIRouter, Query
@@ -17,6 +20,24 @@ from app.modules.contact.schemas import (
 from app.modules.identity.models import User
 
 router = APIRouter(prefix="/contact", tags=["contact"])
+_contact_attempts: dict[str, deque[float]] = defaultdict(deque)
+_contact_lock = Lock()
+CONTACT_RATE_LIMIT = 10
+
+
+def _check_contact_rate_limit(user_id: str) -> None:
+    now = monotonic()
+    with _contact_lock:
+        bucket = _contact_attempts[user_id]
+        while bucket and now - bucket[0] > 60.0:
+            bucket.popleft()
+        if len(bucket) >= CONTACT_RATE_LIMIT:
+            raise AppError(
+                429,
+                "CONTACT_RATE_LIMITED",
+                "Bạn gửi yêu cầu hỗ trợ quá nhanh, vui lòng thử lại sau một phút.",
+            )
+        bucket.append(now)
 
 
 def present(db, item: ContactMessage):
@@ -74,6 +95,7 @@ def list_messages(
 
 @router.post("", status_code=201)
 def create_message(body: ContactCreate, db: Db, user: CurrentUser):
+    _check_contact_rate_limit(str(user.id))
     item = ContactMessage(
         user_id=user.id,
         category=body.category,

@@ -223,7 +223,7 @@ def test_a07_account_lockout_after_5_failures_and_admin_unlock(client, accounts)
     assert locked.status_code == 423
     assert locked.json()["code"] == "ACCOUNT_LOCKED"
 
-    # Even correct password is rejected while locked
+    # Even correct password is rejected while locked (423)
     still_locked = _login(
         client,
         "student@example.test",
@@ -377,14 +377,32 @@ def test_a07_2fa_totp_setup_login_backup_code_and_disable(client, accounts):
         == 401
     )
 
-    # 3. Step 2 with live TOTP succeeds
+    # 3. Step 2 with live TOTP succeeds ONCE; replaying mfa_token OR same 30s TOTP code fails!
+    live_code = generate_totp_code(secret)
     step2 = client.post(
         "/api/v1/auth/login/2fa",
-        json={"mfa_token": mfa_token, "code": generate_totp_code(secret)},
+        json={"mfa_token": mfa_token, "code": live_code},
     )
     assert step2.status_code == 200
     assert step2.json()["access_token"]
     assert step2.json()["user"]["totp_enabled"] is True
+
+    # Replaying the exact same mfa_token must be blocked (401 MFA_TOKEN_REPLAY)
+    replay_mfa = client.post(
+        "/api/v1/auth/login/2fa",
+        json={"mfa_token": mfa_token, "code": live_code},
+    )
+    assert replay_mfa.status_code == 401
+    assert replay_mfa.json()["code"] == "MFA_TOKEN_REPLAY"
+
+    # Even with a brand-new mfa_token, replaying the exact same 30s TOTP code must be blocked!
+    step1_same_step = _login(client, "staff@example.test", "test-password-12345")
+    replay_totp = client.post(
+        "/api/v1/auth/login/2fa",
+        json={"mfa_token": step1_same_step.json()["mfa_token"], "code": live_code},
+    )
+    assert replay_totp.status_code == 401
+    assert replay_totp.json()["code"] == "TOTP_CODE_REPLAY"
 
     # 4. Backup code works ONCE and cannot be reused
     step1_b = _login(client, "staff@example.test", "test-password-12345")
@@ -448,3 +466,47 @@ def test_a08_a09_audit_sha256_hash_chain_and_tamper_detection(client, accounts, 
     assert bad["valid"] is False
     assert bad["first_broken_id"] == str(target.id)
     assert bad["first_broken_seq"] == 1
+
+
+def test_a07_refresh_blocked_when_account_locked(client, accounts):
+    pre_login = _login(client, "staff@example.test", "test-password-12345")
+    assert pre_login.status_code == 200
+    staff_csrf = pre_login.cookies.get(CSRF_COOKIE_NAME)
+    for _ in range(5):
+        _login(client, "staff@example.test", "wrong-staff-pass")
+    ref_locked = client.post("/api/v1/auth/refresh", headers={"X-CSRF-Token": staff_csrf})
+    assert ref_locked.status_code == 423
+    assert ref_locked.json()["code"] == "ACCOUNT_LOCKED"
+
+
+def test_a04_a09_contact_rate_limit_and_automatic_ip_in_business_audit(client, accounts):
+    # Business actions automatically capture client IP via request ContextVar
+    for i in range(10):
+        res = client.post(
+            "/api/v1/contact",
+            json={
+                "category": "GENERAL",
+                "subject": f"Yêu cầu {i}",
+                "message": "Kiểm tra rate limit và ghi nhận IP tự động.",
+            },
+            headers=accounts["student"],
+        )
+        assert res.status_code == 201, res.text
+
+    # 11th rapid submission within 60s is rate limited (429)
+    blocked = client.post(
+        "/api/v1/contact",
+        json={"category": "GENERAL", "subject": "Spam", "message": "Spam message content"},
+        headers=accounts["student"],
+    )
+    assert blocked.status_code == 429
+    assert blocked.json()["code"] == "CONTACT_RATE_LIMITED"
+
+    # Security audit log automatically populated non-empty client IP on ContactCreated
+    logs = client.get(
+        "/api/v1/security/audit?action=ContactCreated",
+        headers=accounts["admin"],
+    )
+    assert logs.status_code == 200
+    assert logs.json()["total"] >= 1
+    assert logs.json()["items"][0]["ip_address"] == "testclient"

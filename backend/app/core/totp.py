@@ -92,18 +92,27 @@ def generate_totp_code(secret: str, for_time: int | None = None) -> str:
     return f"{code_int:0{TOTP_DIGITS}d}"
 
 
-def verify_totp(secret: str, code: str, *, window: int = 1, for_time: int | None = None) -> bool:
-    """Verify a 6-digit TOTP code across [-window, +window] 30s steps in constant time."""
+def verify_totp_step(
+    secret: str, code: str, *, window: int = 1, for_time: int | None = None
+) -> int | None:
+    """Verify a 6-digit TOTP code and return the matched 30s time step (or None)."""
     cleaned = "".join(ch for ch in (code or "") if ch.isdigit())
     if len(cleaned) != TOTP_DIGITS:
-        return False
+        return None
     ts = int(time.time() if for_time is None else for_time)
-    matched = False
-    for step in range(-window, window + 1):
-        expected = generate_totp_code(secret, for_time=ts + step * TOTP_PERIOD_SECONDS)
-        if hmac.compare_digest(cleaned, expected):
-            matched = True
-    return matched
+    base_step = ts // TOTP_PERIOD_SECONDS
+    matched_step: int | None = None
+    for offset in range(-window, window + 1):
+        step = base_step + offset
+        expected = generate_totp_code(secret, for_time=step * TOTP_PERIOD_SECONDS)
+        if hmac.compare_digest(cleaned, expected) and matched_step is None:
+            matched_step = step
+    return matched_step
+
+
+def verify_totp(secret: str, code: str, *, window: int = 1, for_time: int | None = None) -> bool:
+    """Verify a 6-digit TOTP code across [-window, +window] 30s steps in constant time."""
+    return verify_totp_step(secret, code, window=window, for_time=for_time) is not None
 
 
 def build_otpauth_uri(secret: str, email: str, issuer: str = "EPU Lab") -> str:

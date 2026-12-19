@@ -12,6 +12,7 @@ from app.core.config import get_settings
 from app.core.db import engine
 from app.core.errors import AppError
 from app.modules.ai.router import router as ai_router
+from app.modules.audit.service import reset_current_request, set_current_request
 from app.modules.borrowing.router import router as borrowing_router
 from app.modules.contact.router import router as contact_router
 from app.modules.identity.router import router as identity_router
@@ -38,7 +39,11 @@ app.add_middleware(
 
 @app.middleware("http")
 async def request_id(request: Request, call_next):
-    response = await call_next(request)
+    req_token = set_current_request(request)
+    try:
+        response = await call_next(request)
+    finally:
+        reset_current_request(req_token)
     response.headers["X-Request-ID"] = str(uuid4())
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"

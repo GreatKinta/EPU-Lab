@@ -1,5 +1,6 @@
 import hashlib
 import json
+from contextvars import ContextVar, Token
 from datetime import UTC
 from ipaddress import ip_address
 from uuid import UUID
@@ -14,6 +15,15 @@ from app.modules.audit.models import AuditLog
 GENESIS_HASH = "0" * 64
 _AUDIT_CHAIN_LOCK_ID = 7340019
 _VALID_SEVERITIES = frozenset({"INFO", "WARNING", "CRITICAL"})
+_current_request: ContextVar[Request | None] = ContextVar("_current_request", default=None)
+
+
+def set_current_request(request: Request | None) -> Token:
+    return _current_request.set(request)
+
+
+def reset_current_request(token: Token) -> None:
+    _current_request.reset(token)
 
 
 def extract_client_ip(request: Request | None) -> str | None:
@@ -106,8 +116,9 @@ def record(
     prev_hash = last.entry_hash if (last and last.entry_hash) else GENESIS_HASH
     created = utcnow()
     actor_id = actor.id if actor is not None else None
-    ip_addr = extract_client_ip(request)
-    ua = extract_user_agent(request)
+    effective_request = request if request is not None else _current_request.get()
+    ip_addr = extract_client_ip(effective_request)
+    ua = extract_user_agent(effective_request)
     before_norm = _normalize_json(before)
     after_norm = _normalize_json(after)
 
