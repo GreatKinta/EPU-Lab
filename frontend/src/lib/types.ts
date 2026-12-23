@@ -44,6 +44,8 @@ export interface SecurityOverview {
   active_sessions: number;
   total_users: number;
   totp_enabled_users: number;
+  e2ee_enabled_users?: number;
+  e2ee_messages_total?: number;
   locked_accounts: LockedAccountItem[];
   audit_chain: AuditChainStatus;
 }
@@ -228,4 +230,75 @@ export interface EquipmentScanResult {
   };
   requires_confirmation: boolean;
   warning: string;
+}
+
+export interface E2eePublicJwk {
+  kty: "EC";
+  crv: "P-256";
+  x: string;
+  y: string;
+}
+
+export interface E2eeUserKeyBundle {
+  user_id: string;
+  algorithm: string;
+  public_key_jwk: E2eePublicJwk;
+  key_fingerprint: string;
+  encrypted_private_key?: string;
+  kdf_salt?: string;
+  kdf_iv?: string;
+  kdf_iterations?: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface E2eeKeyStatusResponse {
+  configured: boolean;
+  bundle: E2eeUserKeyBundle | null;
+}
+
+export interface E2eeDirectoryUser {
+  id: string;
+  full_name: string;
+  email: string;
+  student_code?: string | null;
+  role: Role;
+  has_e2ee_key: boolean;
+  key_fingerprint?: string | null;
+  public_key_jwk?: E2eePublicJwk | null;
+}
+
+export interface E2eeMediaMeta {
+  id: string;
+  storage_name: string;
+  media_kind: "image" | "video" | "file";
+  cipher_size: number;
+  cipher_sha256: string;
+}
+
+export interface E2eeMessageItem {
+  id: string;
+  conversation_id: string;
+  sender_id: string;
+  recipient_id: string;
+  ciphertext_b64: string;
+  msg_iv: string;
+  wrapped_key_b64: string;
+  wrap_iv: string;
+  algorithm: string;
+  media_id: string | null;
+  media_kind: "none" | "image" | "video" | "file";
+  media_meta: E2eeMediaMeta | null;
+  sender_key_fingerprint: string;
+  recipient_key_fingerprint: string;
+  created_at: string;
+}
+
+export interface E2eeConversationItem {
+  id: string;
+  peer: E2eeDirectoryUser | null;
+  message_count: number;
+  last_message_at: string | null;
+  last_message: E2eeMessageItem | null;
+  created_at: string;
 }

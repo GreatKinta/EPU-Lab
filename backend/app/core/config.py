@@ -18,6 +18,7 @@ class Settings(BaseSettings):
     cors_origins: list[str] = ["http://localhost:5173"]
     upload_dir: Path = Path("uploads")
     max_upload_bytes: int = 5 * 1024 * 1024
+    max_e2ee_media_bytes: int = 25 * 1024 * 1024
     max_import_rows: int = 1000
     ocr_enabled: bool = False
     ocr_languages: list[str] = ["en", "vi"]
@@ -32,6 +33,7 @@ class Settings(BaseSettings):
     ai_base_url: str = ""
     ai_timeout_seconds: float = Field(default=25.0, ge=2.0, le=120.0)
     demo_password: str = ""
+    e2ee_demo_passphrase: str = ""
 
     @model_validator(mode="after")
     def production_checks(self):
@@ -39,6 +41,8 @@ class Settings(BaseSettings):
             raise ValueError("Generate JWT_SECRET using scripts/setup_env.py")
         if self.app_env != "development" and self.demo_password:
             raise ValueError("DEMO_PASSWORD must be empty outside development")
+        if self.app_env != "development" and self.e2ee_demo_passphrase:
+            raise ValueError("E2EE_DEMO_PASSPHRASE must be empty outside development")
         return self
 
 

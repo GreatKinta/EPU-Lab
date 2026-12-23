@@ -15,6 +15,7 @@ from app.modules.ai.router import router as ai_router
 from app.modules.audit.service import reset_current_request, set_current_request
 from app.modules.borrowing.router import router as borrowing_router
 from app.modules.contact.router import router as contact_router
+from app.modules.e2ee.router import router as e2ee_router
 from app.modules.identity.router import router as identity_router
 from app.modules.inventory.router import router as inventory_router
 from app.modules.reporting.router import router as reporting_router
@@ -129,3 +130,4 @@ app.include_router(borrowing_router, prefix="/api/v1")
 app.include_router(reporting_router, prefix="/api/v1")
 app.include_router(ai_router, prefix="/api/v1")
 app.include_router(contact_router, prefix="/api/v1")
+app.include_router(e2ee_router, prefix="/api/v1")

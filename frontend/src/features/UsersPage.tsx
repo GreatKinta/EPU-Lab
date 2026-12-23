@@ -15,6 +15,7 @@ import {
 import {
   PlusOutlined,
   SafetyCertificateOutlined,
+  SearchOutlined,
   UnlockOutlined,
 } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -32,14 +33,25 @@ export default function UsersPage() {
   const { message } = App.useApp();
   const client = useQueryClient();
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(15);
+  const [search, setSearch] = useState("");
+  const [roleFilter, setRoleFilter] = useState("");
   const [open, setOpen] = useState(false);
   const [form] = Form.useForm();
   const [editing, setEditing] = useState<User | null>(null);
   const [passwordDraft, setPasswordDraft] = useState("");
 
   const query = useQuery({
-    queryKey: ["users", page],
-    queryFn: () => api<Page<User>>(`/users?page=${page}`),
+    queryKey: ["users", page, pageSize, search, roleFilter],
+    queryFn: () => {
+      const params = new URLSearchParams({
+        page: String(page),
+        page_size: String(pageSize),
+      });
+      if (search.trim()) params.set("q", search.trim());
+      if (roleFilter) params.set("role", roleFilter);
+      return api<Page<User>>(`/users?${params.toString()}`);
+    },
   });
 
   const save = useMutation({
@@ -92,7 +104,10 @@ export default function UsersPage() {
       <div className="page-heading">
         <div>
           <span className="eyebrow">QUẢN TRỊ HỆ THỐNG</span>
-          <h1>Tài khoản</h1>
+          <h1>
+            Tài khoản{" "}
+            <span className="count-pill">{query.data?.total ?? 0}</span>
+          </h1>
           <p className="muted">
             Cấp tài khoản, quản lý quyền truy cập, trạng thái 2FA và mở khóa tài
             khoản bị tạm khóa bảo mật.
@@ -105,6 +120,48 @@ export default function UsersPage() {
         >
           Thêm tài khoản
         </Button>
+      </div>
+      <div
+        className="table-toolbar"
+        style={{
+          background: "#fff",
+          border: "1px solid #e1e7dd",
+          borderRadius: 12,
+          marginBottom: 14,
+          padding: "14px 18px",
+        }}
+      >
+        <Space wrap>
+          <Input
+            allowClear
+            prefix={<SearchOutlined />}
+            placeholder="Tìm theo họ tên, MSV, email hoặc SĐT…"
+            style={{ width: 310 }}
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
+          />
+          <Select
+            style={{ width: 165 }}
+            value={roleFilter}
+            onChange={(v) => {
+              setRoleFilter(v);
+              setPage(1);
+            }}
+            options={[
+              { label: "Mọi vai trò", value: "" },
+              { label: "Sinh viên", value: "student" },
+              { label: "Cán bộ Lab", value: "staff" },
+              { label: "Quản trị viên", value: "admin" },
+            ]}
+          />
+        </Space>
+        <span className="muted">
+          Hiển thị {query.data?.items?.length ?? 0} / {query.data?.total ?? 0}{" "}
+          tài khoản
+        </span>
       </div>
       <Table
         rowKey="id"
@@ -176,9 +233,14 @@ export default function UsersPage() {
         ]}
         pagination={{
           current: page,
-          pageSize: 15,
+          pageSize,
           total: query.data?.total,
-          onChange: setPage,
+          showSizeChanger: true,
+          pageSizeOptions: ["15", "30", "50", "100"],
+          onChange: (p, ps) => {
+            setPage(p);
+            setPageSize(ps);
+          },
         }}
       />
       {query.error && <p className="error-text">{query.error.message}</p>}

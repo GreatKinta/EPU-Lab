@@ -11,6 +11,7 @@ export interface CreateAppOptions {
   distDir?: string;
   apiTarget?: string;
   maxBodyBytes?: number;
+  e2eeMediaMaxBodyBytes?: number;
   proxyTimeoutMs?: number;
   healthTimeoutMs?: number;
   enableLogging?: boolean;

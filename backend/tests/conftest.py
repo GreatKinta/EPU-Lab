@@ -30,6 +30,7 @@ def db():
 def client(db, tmp_path, monkeypatch):
     from app.core.config import get_settings
     from app.modules.contact.router import _contact_attempts
+    from app.modules.e2ee.router import _e2ee_media_attempts, _e2ee_msg_attempts
     from app.modules.identity.router import (
         _attempts,
         _mfa_attempts,
@@ -46,6 +47,8 @@ def client(db, tmp_path, monkeypatch):
     _used_mfa_jtis.clear()
     _used_totp_steps.clear()
     _contact_attempts.clear()
+    _e2ee_msg_attempts.clear()
+    _e2ee_media_attempts.clear()
     monkeypatch.setattr(get_settings(), "upload_dir", tmp_path)
     with TestClient(app) as test_client:
         yield test_client

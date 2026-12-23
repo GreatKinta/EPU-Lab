@@ -210,14 +210,12 @@ export default function SecurityPage() {
         <Col xs={24} sm={12} lg={6}>
           <Card loading={overviewQuery.isLoading}>
             <Statistic
-              title="Phiên đang hoạt động"
-              value={overview?.active_sessions ?? 0}
+              title="Phủ sóng E2EE · Tin nhắn mã hóa"
+              value={`${overview?.e2ee_enabled_users ?? 0}/${overview?.total_users ?? 0}`}
               suffix={
-                (overview?.access_denied_24h ?? 0) > 0 ? (
-                  <Tag color="orange">
-                    {overview?.access_denied_24h} lỗi 403
-                  </Tag>
-                ) : null
+                <Tag color="green">
+                  {overview?.e2ee_messages_total ?? 0} tin E2EE
+                </Tag>
               }
               prefix={<LockOutlined style={{ color: "#2c5142" }} />}
             />

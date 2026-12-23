@@ -6,7 +6,7 @@ from uuid import UUID, uuid4
 
 from fastapi import APIRouter, File, Query, Request, Response, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
-from sqlalchemy import func, select, update
+from sqlalchemy import func, or_, select, update
 
 from app.core.config import get_settings
 from app.core.db import utcnow
@@ -826,19 +826,39 @@ def remove_avatar(request: Request, db: Db, current_user: CurrentUser):
 
 @router.get("/users")
 def users(
-    db: Db, admin: Admin, page: int = Query(1, ge=1), page_size: int = Query(15, ge=1, le=100)
+    db: Db,
+    admin: Admin,
+    page: int = Query(1, ge=1),
+    page_size: int = Query(15, ge=1, le=100),
+    q: str | None = Query(None, max_length=120),
+    role: str | None = Query(None),
 ):
+    stmt = select(User)
+    count_stmt = select(func.count()).select_from(User)
+    if role and role in ("student", "staff", "admin"):
+        stmt = stmt.where(User.role == role)
+        count_stmt = count_stmt.where(User.role == role)
+    if q and q.strip():
+        escaped = q.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        pattern = f"%{escaped}%"
+        cond = or_(
+            User.full_name.ilike(pattern, escape="\\"),
+            User.email.ilike(pattern, escape="\\"),
+            User.student_code.ilike(pattern, escape="\\"),
+            User.phone.ilike(pattern, escape="\\"),
+        )
+        stmt = stmt.where(cond)
+        count_stmt = count_stmt.where(cond)
     return {
         "items": [
             UserOut.model_validate(x)
             for x in db.scalars(
-                select(User)
-                .order_by(User.created_at, User.id)
+                stmt.order_by(User.created_at, User.id)
                 .offset((page - 1) * page_size)
                 .limit(page_size)
             )
         ],
-        "total": db.scalar(select(func.count()).select_from(User)),
+        "total": db.scalar(count_stmt),
         "page": page,
         "page_size": page_size,
     }

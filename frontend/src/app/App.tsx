@@ -4,6 +4,7 @@ import {
   AppstoreOutlined,
   CustomerServiceOutlined,
   ExperimentOutlined,
+  LockOutlined,
   LogoutOutlined,
   SafetyCertificateOutlined,
   SwapOutlined,
@@ -31,11 +32,13 @@ const SecurityPage = lazy(() => import("../features/SecurityPage"));
 const LoansPage = lazy(() => import("../features/LoansPage"));
 const ProfilePage = lazy(() => import("../features/ProfilePage"));
 const ContactPage = lazy(() => import("../features/ContactPage"));
+const SecureChatPage = lazy(() => import("../features/SecureChatPage"));
 const ChatAssistant = lazy(() => import("../features/ChatAssistant"));
 const labels: Record<string, string> = {
   dashboard: "Tổng quan",
   equipment: "Thiết bị",
   loans: "Mượn & trả",
+  messages: "Nhắn tin bảo mật",
   contact: "Liên hệ & Hỗ trợ",
   profile: "Thông tin cá nhân",
   users: "Tài khoản",
@@ -56,6 +59,7 @@ function Shell() {
     { key: "dashboard", icon: <AppstoreOutlined />, label: "Tổng quan" },
     { key: "equipment", icon: <ExperimentOutlined />, label: "Thiết bị" },
     { key: "loans", icon: <SwapOutlined />, label: "Mượn & trả" },
+    { key: "messages", icon: <LockOutlined />, label: "Nhắn tin bảo mật" },
     {
       key: "contact",
       icon: <CustomerServiceOutlined />,
@@ -134,6 +138,7 @@ function Shell() {
               <Route path="/dashboard" element={<Dashboard />} />
               <Route path="/equipment/*" element={<EquipmentPage />} />
               <Route path="/loans/*" element={<LoansPage />} />
+              <Route path="/messages" element={<SecureChatPage />} />
               <Route path="/contact" element={<ContactPage />} />
               <Route path="/profile" element={<ProfilePage />} />
               <Route

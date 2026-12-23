@@ -9,6 +9,7 @@ from app.modules.audit.models import AuditLog
 from app.modules.audit.service import verify_audit_chain
 from app.modules.borrowing.models import Loan, LoanItem
 from app.modules.borrowing.service import scoped
+from app.modules.e2ee.models import E2eeMessage, E2eeUserKey
 from app.modules.identity.models import RefreshSession, User
 from app.modules.inventory.models import Equipment
 
@@ -136,6 +137,12 @@ def security_overview(db: Db, admin: Admin):
     totp_enabled_users = (
         db.scalar(select(func.count()).select_from(User).where(User.totp_enabled.is_(True))) or 0
     )
+    e2ee_enabled_users = (
+        db.scalar(select(func.count()).select_from(E2eeUserKey)) or 0
+    )
+    e2ee_messages_total = (
+        db.scalar(select(func.count()).select_from(E2eeMessage)) or 0
+    )
     active_sessions = (
         db.scalar(
             select(func.count())
@@ -153,6 +160,8 @@ def security_overview(db: Db, admin: Admin):
         "active_sessions": active_sessions,
         "total_users": total_users,
         "totp_enabled_users": totp_enabled_users,
+        "e2ee_enabled_users": e2ee_enabled_users,
+        "e2ee_messages_total": e2ee_messages_total,
         "locked_accounts": [
             {
                 "id": str(u.id),

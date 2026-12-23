@@ -90,6 +90,17 @@ describe("Node.js Express BFF server", () => {
         return;
       }
 
+      if (url === "/api/v1/e2ee/media" && req.method === "POST") {
+        const chunks: Buffer[] = [];
+        for await (const chunk of req) {
+          chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+        }
+        const body = Buffer.concat(chunks);
+        res.writeHead(201, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ bytesReceived: body.length }));
+        return;
+      }
+
       if (url === "/api/v1/auth/login" && req.method === "POST") {
         res.writeHead(200, {
           "Content-Type": "application/json",
@@ -111,6 +122,7 @@ describe("Node.js Express BFF server", () => {
       distDir: tmpDistDir,
       apiTarget: `http://127.0.0.1:${backendPort}`,
       maxBodyBytes: 1024, // 1 KiB for deterministic 413 testing
+      e2eeMediaMaxBodyBytes: 4096, // 4 KiB dedicated limit for E2EE encrypted media
       enableLogging: false,
     });
     bffServer = http.createServer(app);
@@ -211,6 +223,20 @@ describe("Node.js Express BFF server", () => {
     expect(oversizedRes.status).toBe(413);
     const oversizedBody = await oversizedRes.json();
     expect(oversizedBody.code).toBe("PAYLOAD_TOO_LARGE");
+
+    // E2EE encrypted video media route allows larger payloads up to e2eeMediaMaxBodyBytes
+    const e2eeOk = await fetch(`${bffBaseUrl}/api/v1/e2ee/media`, {
+      method: "POST",
+      headers: { "Content-Type": "application/octet-stream" },
+      body: "x".repeat(2048),
+    });
+    expect(e2eeOk.status).toBe(201);
+    const e2eeTooBig = await fetch(`${bffBaseUrl}/api/v1/e2ee/media`, {
+      method: "POST",
+      headers: { "Content-Type": "application/octet-stream" },
+      body: "x".repeat(5000),
+    });
+    expect(e2eeTooBig.status).toBe(413);
   });
 
   it("serves immutable assets, returns 404 for missing assets, and falls back to SPA with security headers", async () => {

@@ -8,6 +8,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DEFAULT_DIST_DIR = path.resolve(__dirname, "..", "dist");
 const DEFAULT_API_TARGET = "http://127.0.0.1:8000";
 const DEFAULT_MAX_BODY_BYTES = 6 * 1024 * 1024; // 6 MiB (matches v1 nginx client_max_body_size)
+const DEFAULT_E2EE_MEDIA_MAX_BODY_BYTES = 26 * 1024 * 1024; // 26 MiB (25 MiB encrypted video + multipart overhead)
 const DEFAULT_PROXY_TIMEOUT_MS = 180_000; // 180s for EasyOCR / Gemini Vision requests
 const DEFAULT_HEALTH_TIMEOUT_MS = 2_500;
 
@@ -26,7 +27,7 @@ const CSP_HEADER = [
 ].join("; ");
 
 const PERMISSIONS_POLICY_HEADER =
-  "camera=(self), microphone=(), geolocation=(), payment=(), usb=()";
+  "camera=(self), microphone=(self), geolocation=(), payment=(), usb=()";
 
 const AUTH_RATE_LIMIT_PATHS = new Set([
   "/api/v1/auth/login",
@@ -114,6 +115,7 @@ function createSlidingWindowLimiter({ windowMs, maxRequests }) {
  *   distDir?: string;
  *   apiTarget?: string;
  *   maxBodyBytes?: number;
+ *   e2eeMediaMaxBodyBytes?: number;
  *   proxyTimeoutMs?: number;
  *   healthTimeoutMs?: number;
  *   enableLogging?: boolean;
@@ -132,6 +134,8 @@ export function createApp(options = {}) {
     "",
   );
   const maxBodyBytes = options.maxBodyBytes ?? DEFAULT_MAX_BODY_BYTES;
+  const e2eeMediaMaxBodyBytes =
+    options.e2eeMediaMaxBodyBytes ?? DEFAULT_E2EE_MEDIA_MAX_BODY_BYTES;
   const proxyTimeoutMs = options.proxyTimeoutMs ?? DEFAULT_PROXY_TIMEOUT_MS;
   const healthTimeoutMs = options.healthTimeoutMs ?? DEFAULT_HEALTH_TIMEOUT_MS;
   const enableLogging = options.enableLogging ?? process.env.NODE_ENV !== "test";
@@ -256,9 +260,14 @@ export function createApp(options = {}) {
     const rawLength = req.headers["content-length"];
     if (rawLength !== undefined) {
       const length = Number(Array.isArray(rawLength) ? rawLength[0] : rawLength);
-      if (Number.isFinite(length) && length > maxBodyBytes) {
+      const pathOnly = req.originalUrl.split("?")[0];
+      const effectiveLimit =
+        req.method === "POST" && pathOnly === "/api/v1/e2ee/media"
+          ? e2eeMediaMaxBodyBytes
+          : maxBodyBytes;
+      if (Number.isFinite(length) && length > effectiveLimit) {
         res.status(413).json({
-          detail: `Kích thước tệp tải lên vượt quá giới hạn ${Math.round(maxBodyBytes / (1024 * 1024))} MB.`,
+          detail: `Kích thước tệp tải lên vượt quá giới hạn ${Math.round(effectiveLimit / (1024 * 1024))} MB.`,
           code: "PAYLOAD_TOO_LARGE",
         });
         return;

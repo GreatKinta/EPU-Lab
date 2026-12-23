@@ -41,7 +41,7 @@ docker run --rm --platform linux/amd64 --network labchain_default --env-file .en
   -e "DATABASE_URL=postgresql+psycopg://${pgUser}:${pgPass}@postgres:5432/labchain_test" `
   -e "APP_ENV=test" -e "DEMO_PASSWORD=" -e "OCR_ENABLED=false" `
   -v "${RepoRoot}\backend:/app" `
-  labchain-backend:dev sh -c "alembic upgrade head && pytest tests/test_security_owasp.py -v"
+  labchain-backend:dev sh -c "alembic upgrade head && pytest tests/test_security_owasp.py tests/test_e2ee_privacy.py -v"
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 Write-Host "`nALL SECURITY SCAN STAGES COMPLETED." -ForegroundColor Green
