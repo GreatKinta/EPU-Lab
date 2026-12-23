@@ -68,11 +68,11 @@ async def ocr_equipment(actor: Staff, file: UploadFile = File(...)):
 @router.post("/scan/equipment", response_model=ScanResponse)
 async def scan_equipment_endpoint(
     db: Db,
-    user: CurrentUser,
+    actor: Staff,
     file: UploadFile = File(...),
     mode: Literal["auto", "vision", "barcode", "ocr"] = Query("auto"),
 ):
-    _enforce_scan_rate_limit(str(user.id))
+    _enforce_scan_rate_limit(str(actor.id))
     image = validate_image(await read_upload(file), file.content_type)
     return await run_in_threadpool(scan_equipment, db, image, mode)
 

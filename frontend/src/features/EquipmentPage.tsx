@@ -522,12 +522,14 @@ export default function EquipmentPage() {
             />
           </div>
           <div className="toolbar-actions">
-            <OcrAssistant
-              triggerMode="button"
-              canCreate={canEdit}
-              apply={canEdit ? createFromScan : undefined}
-              onOpenExisting={(match) => openExistingById(match.id)}
-            />
+            {canEdit && (
+              <OcrAssistant
+                triggerMode="button"
+                canCreate
+                apply={createFromScan}
+                onOpenExisting={(match) => openExistingById(match.id)}
+              />
+            )}
             <Dropdown
               trigger={["click"]}
               popupRender={() => (

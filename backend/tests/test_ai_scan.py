@@ -37,7 +37,7 @@ def reset_scan_state(monkeypatch):
     get_settings.cache_clear()
 
 
-def test_scan_requires_auth_and_validates_image(client, accounts):
+def test_scan_requires_auth_staff_role_and_validates_image(client, accounts):
     assert (
         client.post(
             "/api/v1/ai/scan/equipment",
@@ -45,11 +45,20 @@ def test_scan_requires_auth_and_validates_image(client, accounts):
         ).status_code
         == 401
     )
+    # Students are not allowed to use equipment image/barcode scanning (staff/admin only)
+    assert (
+        client.post(
+            "/api/v1/ai/scan/equipment",
+            files={"file": ("a.png", _png_bytes(), "image/png")},
+            headers=accounts["student"],
+        ).status_code
+        == 403
+    )
     assert (
         client.post(
             "/api/v1/ai/scan/equipment",
             files={"file": ("bad.png", b"not-an-image", "image/png")},
-            headers=accounts["student"],
+            headers=accounts["staff"],
         ).status_code
         == 422
     )
@@ -65,7 +74,7 @@ def test_barcode_mode_matches_existing_equipment_by_code_and_uuid(client, accoun
         quantity_total=5,
     )
 
-    # 1. Match by equipment code decoded from barcode/QR (accessible to students for lookup)
+    # 1. Match by equipment code decoded from barcode/QR (staff/admin)
     monkeypatch.setattr(
         vision,
         "decode_barcodes",
@@ -74,7 +83,7 @@ def test_barcode_mode_matches_existing_equipment_by_code_and_uuid(client, accoun
     res = client.post(
         "/api/v1/ai/scan/equipment?mode=barcode",
         files={"file": ("qr.png", _png_bytes(), "image/png")},
-        headers=accounts["student"],
+        headers=accounts["staff"],
     )
     assert res.status_code == 200, res.text
     body = res.json()
@@ -204,14 +213,14 @@ def test_scan_rate_limit(client, accounts, monkeypatch):
             client.post(
                 "/api/v1/ai/scan/equipment?mode=barcode",
                 files={"file": ("a.png", _png_bytes(), "image/png")},
-                headers=accounts["student"],
+                headers=accounts["staff"],
             ).status_code
             == 200
         )
     limited = client.post(
         "/api/v1/ai/scan/equipment?mode=barcode",
         files={"file": ("a.png", _png_bytes(), "image/png")},
-        headers=accounts["student"],
+        headers=accounts["staff"],
     )
     assert limited.status_code == 429 and limited.json()["code"] == "SCAN_RATE_LIMITED"
 
