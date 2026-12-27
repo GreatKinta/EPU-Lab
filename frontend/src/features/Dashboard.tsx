@@ -1,7 +1,17 @@
-import { Alert, Button, Card, Col, Row, Statistic, Table, Tag } from "antd";
 import {
+  Alert,
+  Button,
+  Card,
+  Col,
+  Row,
+  Space,
+  Statistic,
+  Table,
+  Tag,
+} from "antd";
+import {
+  ApiOutlined,
   ArrowRightOutlined,
-  CheckCircleOutlined,
   ClockCircleOutlined,
   ExperimentOutlined,
   SwapOutlined,
@@ -15,6 +25,7 @@ import { loanColors, loanLabels } from "./LoansPage";
 interface Summary {
   equipment_count: number;
   available_units: number;
+  iot_experiments_count?: number;
   active_loans: number;
   pending_loans: number;
   overdue_loans: number;
@@ -43,24 +54,39 @@ export default function Dashboard() {
             Mọi tài nguyên trong tầm tay. Mọi lượt mượn đều có dấu vết.
           </p>
         </div>
-        <Link to="/loans/new">
-          <Button type="primary" size="large">
-            Tạo phiếu mượn <ArrowRightOutlined />
-          </Button>
-        </Link>
+        <Space wrap>
+          <Link to="/iot-lab">
+            <Button size="large" icon={<ApiOutlined />}>
+              Mở Phòng Lab IoT
+            </Button>
+          </Link>
+          <Link to="/loans/new">
+            <Button type="primary" size="large">
+              Tạo phiếu mượn <ArrowRightOutlined />
+            </Button>
+          </Link>
+        </Space>
       </div>
       <div className="dashboard-banner">
         <div>
-          <Tag color="green">EPU LAB / WORKSPACE</Tag>
+          <Tag color="green">EPU IOT LAB / SIMULATION WORKSPACE</Tag>
           <h2>
-            Thực hành hôm nay.
+            Mô phỏng hôm nay.
             <br />
-            Kiến tạo ngày mai.
+            Lắp mạch thật ngày mai.
           </h2>
-          <p>Tra cứu thiết bị và bắt đầu buổi thực hành tiếp theo của bạn.</p>
-          <Link to="/equipment">
-            Khám phá danh mục <ArrowRightOutlined />
-          </Link>
+          <p>
+            Thiết lập mạch khối IoT, thử nghiệm thuật toán lọc số, tự sinh mã
+            Arduino/MicroPython và mượn đúng bộ kit thực hành.
+          </p>
+          <Space size="large">
+            <Link to="/iot-lab">
+              Vào Phòng Lab IoT <ArrowRightOutlined />
+            </Link>
+            <Link to="/equipment">
+              Khám phá kho linh kiện <ArrowRightOutlined />
+            </Link>
+          </Space>
         </div>
         <div className="banner-art">
           <ExperimentOutlined />
@@ -98,10 +124,10 @@ export default function Dashboard() {
             note: "Cần theo dõi và nhận trả",
           },
           {
-            title: "Phiếu đã hoàn trả",
-            value: data?.returned_loans,
-            icon: <CheckCircleOutlined />,
-            note: "Đã kiểm tra & hoàn tất nhập kho",
+            title: "Thí nghiệm IoT đã lưu",
+            value: data?.iot_experiments_count ?? 0,
+            icon: <ApiOutlined />,
+            note: `${data?.returned_loans ?? 0} phiếu mượn đã hoàn trả`,
           },
         ].map((x) => (
           <Col xs={24} sm={12} xl={6} key={x.title}>

@@ -1,6 +1,7 @@
 import { lazy, Suspense } from "react";
 import { Avatar, Button, Layout, Menu, Spin, Tag } from "antd";
 import {
+  ApiOutlined,
   AppstoreOutlined,
   CustomerServiceOutlined,
   ExperimentOutlined,
@@ -27,6 +28,7 @@ import {
 } from "../features/auth";
 const EquipmentPage = lazy(() => import("../features/EquipmentPage"));
 const Dashboard = lazy(() => import("../features/Dashboard"));
+const IotLabPage = lazy(() => import("../features/IotLabPage"));
 const UsersPage = lazy(() => import("../features/UsersPage"));
 const SecurityPage = lazy(() => import("../features/SecurityPage"));
 const LoansPage = lazy(() => import("../features/LoansPage"));
@@ -36,6 +38,7 @@ const SecureChatPage = lazy(() => import("../features/SecureChatPage"));
 const ChatAssistant = lazy(() => import("../features/ChatAssistant"));
 const labels: Record<string, string> = {
   dashboard: "Tổng quan",
+  "iot-lab": "Phòng Lab IoT",
   equipment: "Thiết bị",
   loans: "Mượn & trả",
   messages: "Nhắn tin bảo mật",
@@ -57,6 +60,7 @@ function Shell() {
   const key = location.pathname.split("/")[1] || "dashboard";
   const items = [
     { key: "dashboard", icon: <AppstoreOutlined />, label: "Tổng quan" },
+    { key: "iot-lab", icon: <ApiOutlined />, label: "Phòng Lab IoT" },
     { key: "equipment", icon: <ExperimentOutlined />, label: "Thiết bị" },
     { key: "loans", icon: <SwapOutlined />, label: "Mượn & trả" },
     { key: "messages", icon: <LockOutlined />, label: "Nhắn tin bảo mật" },
@@ -90,7 +94,7 @@ function Shell() {
             <ExperimentOutlined />
           </span>
           <span className="brand-name">
-            EPU Lab<small>LAB MANAGEMENT</small>
+            EPU IoT Lab<small>IOT SIMULATION &amp; LAB</small>
           </span>
         </div>
         <div className="sidebar-caption">KHÔNG GIAN LÀM VIỆC</div>
@@ -102,12 +106,12 @@ function Shell() {
           onClick={(e) => navigate(`/${e.key}`)}
         />
         <div className="sidebar-bottom">
-          <ExperimentOutlined />
-          <strong>Quản lý. An toàn.</strong>
+          <ApiOutlined />
+          <strong>Mô phỏng. Thực hành.</strong>
           <p>
-            Quản lý thiết bị tập trung.
+            Lab mô phỏng IoT &amp; thuật toán.
             <br />
-            AI Vision &amp; Bảo mật OWASP.
+            E2EE &amp; Bảo mật OWASP.
           </p>
           <Tag color="green">Node.js BFF · FastAPI</Tag>
         </div>
@@ -136,6 +140,7 @@ function Shell() {
           >
             <Routes>
               <Route path="/dashboard" element={<Dashboard />} />
+              <Route path="/iot-lab" element={<IotLabPage />} />
               <Route path="/equipment/*" element={<EquipmentPage />} />
               <Route path="/loans/*" element={<LoansPage />} />
               <Route path="/messages" element={<SecureChatPage />} />
@@ -165,8 +170,8 @@ function Shell() {
             </Routes>
           </Suspense>
           <footer className="app-footer">
-            <span>EPU Lab · Hệ thống quản lý thiết bị phòng Lab</span>
-            <span>Thiết kế cho học tập &amp; thực hành web an toàn</span>
+            <span>EPU IoT Lab · Phòng thí nghiệm mô phỏng &amp; thực hành IoT</span>
+            <span>Thiết kế cho thực hành IoT &amp; phát triển web an toàn</span>
           </footer>
         </Layout.Content>
       </Layout>

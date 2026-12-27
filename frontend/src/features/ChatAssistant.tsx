@@ -144,7 +144,7 @@ export default function ChatAssistant() {
         <section
           className="chat-panel"
           role="dialog"
-          aria-label="Trợ lý AI EPU Lab"
+          aria-label="Trợ lý AI EPU IoT Lab"
         >
           <header className="chat-header">
             <div className="chat-header-title">
@@ -152,7 +152,7 @@ export default function ChatAssistant() {
                 <RobotOutlined />
               </span>
               <div>
-                <strong>Trợ lý AI · EPU Lab</strong>
+                <strong>Trợ lý AI · EPU IoT Lab</strong>
               </div>
             </div>
             <Space size={4}>
@@ -187,8 +187,8 @@ export default function ChatAssistant() {
               <div className="chat-welcome">
                 <p>
                   Chào <b>{user.full_name}</b>! Mình kết nối trực tiếp dữ liệu{" "}
-                  <b>EPU Lab</b> để tra cứu tồn kho, phiếu mượn, báo hỏng và
-                  quy định phòng Lab.
+                  <b>EPU IoT Lab</b> để hỗ trợ Phòng Lab mô phỏng IoT, tra cứu tồn kho,
+                  phiếu mượn và báo hỏng thiết bị.
                 </p>
                 <div className="chat-quick-list">
                   {quickPrompts.map((prompt) => (

@@ -179,7 +179,7 @@ export default function ContactPage() {
             title={
               <Space>
                 <CustomerServiceOutlined />
-                <span>Thông tin phòng Lab · EPU Lab</span>
+                <span>Thông tin phòng Lab · EPU IoT Lab</span>
               </Space>
             }
           >
@@ -195,7 +195,7 @@ export default function ContactPage() {
                     </Space>
                   ),
                   children:
-                    "Phòng Thực hành CNTT · Trường ĐH Điện lực, 235 Hoàng Quốc Việt, Hà Nội",
+                    "Phòng Thí nghiệm IoT & Hệ thống nhúng · Trường ĐH Điện lực, 235 Hoàng Quốc Việt, Hà Nội",
                 },
                 {
                   key: "hours",

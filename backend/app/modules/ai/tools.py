@@ -12,15 +12,16 @@ from app.modules.contact.models import ContactMessage
 from app.modules.inventory.models import Equipment
 
 LAB_POLICY = {
-    "lab_name": "Phòng Thực hành CNTT · EPU Lab (Trường Đại học Điện lực)",
+    "lab_name": "Phòng Thí nghiệm IoT & Hệ thống nhúng · EPU IoT Lab (Trường Đại học Điện lực)",
     "address": "235 Hoàng Quốc Việt, Cầu Giấy, Hà Nội",
     "hours": "Thứ 2 – Thứ 6: 07:30 – 17:00 (trừ ngày lễ)",
     "hotline": "024 2245 2662 (máy lẻ 204)",
     "email": "epulab.support@epu.vn",
     "borrowing_flow": (
-        "1) Sinh viên chọn thiết bị & hạn trả để tạo phiếu mượn (PENDING — chưa giữ chỗ). "
+        "1) Sinh viên có thể lắp mạch & mô phỏng trên Phòng Lab IoT (/iot-lab), rồi bấm 'Mượn bộ linh kiện này' "
+        "hoặc tự chọn thiết bị & hạn trả để tạo phiếu mượn (PENDING — chưa giữ chỗ). "
         "2) Cán bộ phòng Lab duyệt phiếu (APPROVED — giữ chỗ nguyên lô trong kho). "
-        "3) Cán bộ bàn giao thiết bị (BORROWED) và có thể in phiếu mượn A4 ký xác nhận. "
+        "3) Cán bộ bàn giao thiết bị (BORROWED) kèm phiếu A4 ghi rõ giá trị tài sản cam kết bồi thường. "
         "4) Khi trả đủ thiết bị, cán bộ xác nhận nhận trả (RETURNED) để giải phóng tồn kho."
     ),
     "issue_reporting": (
@@ -32,9 +33,12 @@ LAB_POLICY = {
         "Alt+C nhân bản mục chọn, Alt+D xóa/lưu trữ mục chọn, Alt+H hủy hoặc xem bảng phím tắt."
     ),
     "app_features": (
-        "Hồ sơ cá nhân (/profile): cập nhật họ tên, MSV, SĐT, ảnh đại diện và đổi mật khẩu. "
-        "Thiết bị (/equipment): quét nhãn AI OCR, nhập/xuất XLSX/JSON/XML, lọc phân loại. "
-        "Phiếu mượn (/loans): xem chi tiết và bấm 'In phiếu mượn' chuẩn A4 hoặc xuất danh sách."
+        "Phòng Lab IoT (/iot-lab): mô phỏng mạch khối ESP32/Arduino/STM32/Raspberry Pi, chạy thuật toán lọc tín hiệu "
+        "(Moving Average, Median, Kalman 1D), xem Oscilloscope, tự sinh mã Arduino C++/MicroPython, lưu nhật ký thí nghiệm "
+        "và tạo nhanh phiếu mượn đúng bộ kit. "
+        "Hồ sơ cá nhân (/profile): cập nhật họ tên, MSV, SĐT, ảnh đại diện, bật 2FA và đổi mật khẩu. "
+        "Thiết bị (/equipment): tra cứu kho, giá trị tài sản, nhập/xuất XLSX/JSON/XML (cán bộ có thêm quét AI Vision/OCR). "
+        "Phiếu mượn (/loans): theo dõi tiến độ và bấm 'In phiếu mượn' chuẩn A4."
     ),
 }
 
@@ -180,7 +184,7 @@ def _detect_explicit_intents(message: str) -> set[str]:
     norm = normalize_vn(message)
     intents: set[str] = set()
     if re.search(
-        r"\b(gio|mo cua|dia chi|o dau|hotline|so dien thoai|noi quy|quy trinh|huong dan|phim tat|shortcut|alt\+|cach muon|cach tra|doi mat khau|ho so|anh dai dien|avatar|in phieu|xuat excel|nhap du lieu|ocr|quet nhan|dang ky|tai khoan|msv|epu lab)\b",
+        r"\b(gio|mo cua|dia chi|o dau|hotline|so dien thoai|noi quy|quy trinh|huong dan|phim tat|shortcut|alt\+|cach muon|cach tra|doi mat khau|ho so|anh dai dien|avatar|in phieu|xuat excel|nhap du lieu|ocr|quet nhan|dang ky|tai khoan|msv|epu lab|iot|mo phong|kalman|median|moving average|thi nghiem|micropython|firmware|boi thuong|gia tri tai san)\b",
         norm,
     ):
         intents.add("policy")

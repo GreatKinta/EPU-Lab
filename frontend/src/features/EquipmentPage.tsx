@@ -312,7 +312,7 @@ export default function EquipmentPage() {
     code: "Mã thiết bị",
     product_type: "Phân loại",
     stock: "Số lượng",
-    price: "Đơn giá",
+    price: "Giá trị tài sản",
     created_at: "Ngày tạo",
     updated_at: "Cập nhật",
   };
@@ -359,7 +359,7 @@ export default function EquipmentPage() {
           ),
         },
         {
-          title: "ĐƠN GIÁ",
+          title: "GIÁ TRỊ TÀI SẢN",
           dataIndex: "price",
           key: "price",
           sorter: true,
@@ -795,8 +795,9 @@ export default function EquipmentPage() {
           </div>
           <Form.Item
             name="price"
-            label="Đơn giá (VND)"
-            rules={[{ required: true, message: "Nhập đơn giá" }]}
+            label="Giá trị tài sản / Định mức bồi thường (VND)"
+            tooltip="Giá trị kê khai tài sản theo sổ vật tư dùng làm căn cứ định mức bồi thường khi hư hỏng hoặc thất lạc thiết bị."
+            rules={[{ required: true, message: "Nhập giá trị tài sản" }]}
           >
             <InputNumber
               min={0}
@@ -870,7 +871,7 @@ export default function EquipmentPage() {
                 { key: "unit", label: "Đơn vị", children: detail.unit },
                 {
                   key: "price",
-                  label: "Đơn giá",
+                  label: "Giá trị tài sản (Định mức bồi thường)",
                   children: money(detail.price),
                   span: 2,
                 },

@@ -9,3 +9,4 @@ from app.modules.e2ee.models import (  # noqa: F401
 )
 from app.modules.identity.models import RefreshSession, User  # noqa: F401
 from app.modules.inventory.models import Equipment  # noqa: F401
+from app.modules.iot_lab.models import IoTExperiment  # noqa: F401

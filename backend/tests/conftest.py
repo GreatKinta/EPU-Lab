@@ -39,6 +39,7 @@ def client(db, tmp_path, monkeypatch):
         _used_mfa_jtis,
         _used_totp_steps,
     )
+    from app.modules.iot_lab.router import _sim_attempts
 
     _attempts.clear()
     _register_attempts.clear()
@@ -49,6 +50,7 @@ def client(db, tmp_path, monkeypatch):
     _contact_attempts.clear()
     _e2ee_msg_attempts.clear()
     _e2ee_media_attempts.clear()
+    _sim_attempts.clear()
     monkeypatch.setattr(get_settings(), "upload_dir", tmp_path)
     with TestClient(app) as test_client:
         yield test_client
