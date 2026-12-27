@@ -18,12 +18,13 @@ from app.modules.contact.router import router as contact_router
 from app.modules.e2ee.router import router as e2ee_router
 from app.modules.identity.router import router as identity_router
 from app.modules.inventory.router import router as inventory_router
+from app.modules.iot_lab.router import router as iot_lab_router
 from app.modules.reporting.router import router as reporting_router
 
 settings = get_settings()
 _is_dev = settings.app_env == "development"
 app = FastAPI(
-    title="EPU Lab API",
+    title="EPU IoT Lab API",
     version="0.2.0",
     docs_url="/docs" if _is_dev else None,
     redoc_url="/redoc" if _is_dev else None,
@@ -131,3 +132,4 @@ app.include_router(reporting_router, prefix="/api/v1")
 app.include_router(ai_router, prefix="/api/v1")
 app.include_router(contact_router, prefix="/api/v1")
 app.include_router(e2ee_router, prefix="/api/v1")
+app.include_router(iot_lab_router, prefix="/api/v1")

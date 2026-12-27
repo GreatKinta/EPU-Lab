@@ -67,14 +67,26 @@ export default function LoansPage() {
   const [key, setKey] = useState(crypto.randomUUID());
   useEffect(() => {
     if (isNew) {
-      const prefillId = new URLSearchParams(location.search).get("equipment_id");
+      const params = new URLSearchParams(location.search);
+      const multiRaw = params.get("equipment_ids");
+      const singleId = params.get("equipment_id");
+      const prefillIds = multiRaw
+        ? Array.from(
+            new Set(
+              multiRaw
+                .split(",")
+                .map((x) => x.trim())
+                .filter(Boolean),
+            ),
+          )
+        : singleId
+          ? [singleId]
+          : [];
       form.resetFields();
       form.setFieldsValue({
-        items: [
-          prefillId
-            ? { equipment_id: prefillId, quantity: 1 }
-            : { quantity: 1 },
-        ],
+        items: prefillIds.length
+          ? prefillIds.map((eqId) => ({ equipment_id: eqId, quantity: 1 }))
+          : [{ quantity: 1 }],
         due_at: new Date(
           Date.now() + 3 * 86400000 - new Date().getTimezoneOffset() * 60000,
         )
@@ -82,10 +94,20 @@ export default function LoansPage() {
           .slice(0, 16),
       });
       setKey(crypto.randomUUID());
-      if (prefillId) {
-        api<Equipment>(`/equipment/${prefillId}`)
-          .then((eq) => setOptionCache((prev) => ({ ...prev, [eq.id]: eq })))
-          .catch(() => {});
+      if (prefillIds.length) {
+        Promise.all(
+          prefillIds.map((eqId) =>
+            api<Equipment>(`/equipment/${eqId}`).catch(() => null),
+          ),
+        ).then((results) => {
+          setOptionCache((prev) => {
+            const next = { ...prev };
+            for (const eq of results) {
+              if (eq) next[eq.id] = eq;
+            }
+            return next;
+          });
+        });
       }
     }
   }, [isNew, location.search]);
@@ -248,7 +270,7 @@ export default function LoansPage() {
                 <div className="print-only print-slip-header">
                   <div className="print-slip-org">
                     <strong>TRƯỜNG ĐẠI HỌC ĐIỆN LỰC (EPU)</strong>
-                    <span>PHÒNG THÍ NGHIỆM THỰC HÀNH · EPU LAB</span>
+                    <span>PHÒNG THÍ NGHIỆM IOT &amp; HỆ THỐNG NHÚNG · EPU IOT LAB</span>
                   </div>
                   <div className="print-slip-meta">
                     <span>Mã phiếu: <b>{item.code}</b></span>
@@ -375,12 +397,33 @@ export default function LoansPage() {
                     { title: "Số lượng", dataIndex: "quantity" },
                     { title: "Đơn vị", dataIndex: "unit" },
                     {
-                      title: "Đơn giá tham khảo",
+                      title: "Giá trị tài sản (Định mức bồi thường)",
                       dataIndex: "unit_price",
                       render: (v?: string) => (v ? money(v) : "—"),
                     },
                   ]}
                 />
+                {(() => {
+                  const totalAsset =
+                    item.total_asset_value !== undefined
+                      ? Number(item.total_asset_value)
+                      : item.items.reduce(
+                          (sum, row) =>
+                            sum + Number(row.unit_price || 0) * row.quantity,
+                          0,
+                        );
+                  return (
+                    <div className="loan-asset-summary">
+                      <span>
+                        Tổng giá trị tài sản bàn giao (Căn cứ định mức bồi thường khi hư hỏng/thất lạc):
+                      </span>
+                      <strong>{money(totalAsset)}</strong>
+                    </div>
+                  );
+                })()}
+                <p className="print-only print-commitment-note">
+                  Cam kết: Sinh viên có trách nhiệm bảo quản, sử dụng thiết bị đúng mục đích thí nghiệm tại EPU IoT Lab và bồi thường theo giá trị tài sản kê khai nếu làm hư hỏng hoặc thất lạc.
+                </p>
                 <div className="print-only print-signatures">
                   <div>
                     <strong>NGƯỜI MƯỢN (SINH VIÊN)</strong>

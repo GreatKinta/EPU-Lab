@@ -287,20 +287,20 @@ export function LoginPage() {
           <span className="brand-mark">
             <ExperimentOutlined />
           </span>
-          EPU Lab<span className="version">LAB MANAGEMENT</span>
+          EPU IoT Lab<span className="version">IOT SIMULATION &amp; LAB</span>
         </div>
         <div>
-          <span className="eyebrow">KẾT NỐI TRI THỨC · CHIA SẺ THIẾT BỊ</span>
+          <span className="eyebrow">MÔ PHỎNG IOT · THỰC HÀNH THẬT</span>
           <h1>
-            Mỗi thiết bị.
+            Mô phỏng mạch.
             <br />
-            Một cơ hội
+            Thử thuật toán.
             <br />
-            <em>khám phá.</em>
+            <em>Lắp mạch thật.</em>
           </h1>
           <p>
-            Quản lý thiết bị, theo dõi mượn trả, quét AI Vision &amp; bảo mật
-            nhiều lớp chuẩn OWASP.
+            Phòng Lab mô phỏng IoT, kiểm nghiệm thuật toán xử lý tín hiệu số,
+            sinh mã nạp mạch, quản lý tài sản thực hành &amp; bảo mật chuẩn OWASP.
           </p>
         </div>
         <span className="login-foot">
@@ -321,7 +321,7 @@ export function LoginPage() {
             {mfaToken
               ? "Nhập mã xác thực 2FA"
               : mode === "login"
-                ? "Đăng nhập EPU Lab"
+                ? "Đăng nhập EPU IoT Lab"
                 : "Đăng ký sinh viên"}
           </Typography.Title>
           <p className="muted">
@@ -601,7 +601,7 @@ export function LoginPage() {
           </p>
         </div>
         <span className="muted">
-          EPU Lab · Không gian thực hành, vận hành an toàn.
+          EPU IoT Lab · Phòng thí nghiệm mô phỏng IoT &amp; thực hành web an toàn.
         </span>
       </section>
     </div>

@@ -12,6 +12,7 @@ from app.modules.borrowing.service import scoped
 from app.modules.e2ee.models import E2eeMessage, E2eeUserKey
 from app.modules.identity.models import RefreshSession, User
 from app.modules.inventory.models import Equipment
+from app.modules.iot_lab.models import IoTExperiment
 
 router = APIRouter(tags=["reporting"])
 
@@ -39,6 +40,9 @@ def summary(db: Db, user: CurrentUser):
         .order_by(func.sum(LoanItem.quantity).desc(), Equipment.name)
         .limit(5)
     ).all()
+    exp_query = select(func.count()).select_from(IoTExperiment)
+    if user.role == "student":
+        exp_query = exp_query.where(IoTExperiment.owner_id == user.id)
     return {
         "equipment_count": db.scalar(
             select(func.count()).select_from(Equipment).where(Equipment.deleted_at.is_(None))
@@ -48,6 +52,7 @@ def summary(db: Db, user: CurrentUser):
                 func.coalesce(func.sum(Equipment.quantity_total - Equipment.quantity_reserved), 0)
             ).where(Equipment.deleted_at.is_(None))
         ),
+        "iot_experiments_count": db.scalar(exp_query) or 0,
         "active_loans": count(["APPROVED", "BORROWED"]),
         "pending_loans": count(["PENDING"]),
         "overdue_loans": count(["BORROWED"], True),

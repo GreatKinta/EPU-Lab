@@ -1,5 +1,6 @@
 import json
 from datetime import UTC
+from decimal import Decimal
 from hashlib import sha256
 from uuid import uuid4
 
@@ -166,8 +167,11 @@ def present(db, loan, full=False):
     )
     result["approved_by_name"] = approver.full_name if approver else None
     result["items"] = []
+    total_asset_value = Decimal("0.00")
     for line in loan.items:
         item = db.get(Equipment, line.equipment_id)
+        line_value = (item.price or Decimal("0.00")) * line.quantity
+        total_asset_value += line_value
         result["items"].append(
             {
                 "equipment_id": line.equipment_id,
@@ -176,8 +180,10 @@ def present(db, loan, full=False):
                 "quantity": line.quantity,
                 "unit": item.unit,
                 "unit_price": str(item.price),
+                "line_asset_value": f"{line_value:.2f}",
             }
         )
+    result["total_asset_value"] = f"{total_asset_value:.2f}"
     if full:
         result["timeline"] = [
             {"action": event.action, "created_at": event.created_at, "details": event.after_json}
