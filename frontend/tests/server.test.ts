@@ -287,6 +287,7 @@ describe("Node.js Express BFF server", () => {
     const httpRes = await fetch(`${bffBaseUrl}/`);
     expect(httpRes.headers.get("content-security-policy")).toContain("script-src 'self'");
     expect(httpRes.headers.get("content-security-policy")).toContain("object-src 'none'");
+    expect(httpRes.headers.get("content-security-policy")).toContain("frame-src 'self' https://sketchfab.com/models/;");
     expect(httpRes.headers.get("permissions-policy")).toContain("camera=(self)");
     expect(httpRes.headers.get("strict-transport-security")).toBeNull();
 

@@ -67,10 +67,19 @@ export default function LoansPage() {
   const [key, setKey] = useState(crypto.randomUUID());
   useEffect(() => {
     if (isNew) {
-      const prefillId = new URLSearchParams(location.search).get("equipment_id");
+      const prefillId = new URLSearchParams(location.search).get(
+        "equipment_id",
+      );
       form.resetFields();
+      const draft = location.state?.labDraft as
+        (Equipment & { needed: number })[] | undefined;
+      if (draft)
+        setOptionCache(Object.fromEntries(draft.map((eq) => [eq.id, eq])));
       form.setFieldsValue({
-        items: [
+        items: draft?.map((eq) => ({
+          equipment_id: eq.id,
+          quantity: eq.needed,
+        })) ?? [
           prefillId
             ? { equipment_id: prefillId, quantity: 1 }
             : { quantity: 1 },
@@ -251,7 +260,9 @@ export default function LoansPage() {
                     <span>PHÒNG THÍ NGHIỆM THỰC HÀNH · EPU LAB</span>
                   </div>
                   <div className="print-slip-meta">
-                    <span>Mã phiếu: <b>{item.code}</b></span>
+                    <span>
+                      Mã phiếu: <b>{item.code}</b>
+                    </span>
                     <span>Trạng thái: {loanLabels[item.status]}</span>
                   </div>
                 </div>
@@ -375,7 +386,8 @@ export default function LoansPage() {
                     { title: "Số lượng", dataIndex: "quantity" },
                     { title: "Đơn vị", dataIndex: "unit" },
                     {
-                      title: "Đơn giá tham khảo",
+                      title: "Giá trị tài sản",
+                      hidden: !staff,
                       dataIndex: "unit_price",
                       render: (v?: string) => (v ? money(v) : "—"),
                     },

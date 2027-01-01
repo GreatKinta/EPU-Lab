@@ -1,5 +1,7 @@
 # EPU Lab
 
+Xem [hướng dẫn phòng thực hành IoT](docs/IOT_LAB.md) để chạy 18 bài mẫu, sử dụng Blockly, Python, MQTT và giao bài theo lớp.
+
 Quản lý mượn/trả thiết bị phòng Lab, giao diện tiếng Việt. Kiến trúc **Frontend Node.js 24 (Express BFF) + React/TypeScript/Ant Design ↔ Backend FastAPI REST API** + SQLAlchemy + Alembic + PostgreSQL + EasyOCR CPU + Gemini AI (Chatbot & Vision/QR Scanner).
 
 ## Chạy toàn bộ bằng Docker

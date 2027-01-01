@@ -1,0 +1,128 @@
+[
+  {
+    "kind": "LICENSE",
+    "url": "https://raw.githubusercontent.com/adafruit/Adafruit_CAD_Parts/0be074c1c4855bdb660f1d18809d5897756d6f3c/LICENSE",
+    "source": "LICENSE",
+    "sha": "19a9cd8546f62f1fe25919da52882cb67c52dbba"
+  },
+  {
+    "kind": "servo",
+    "url": "https://raw.githubusercontent.com/adafruit/Adafruit_CAD_Parts/0be074c1c4855bdb660f1d18809d5897756d6f3c/1143%20Micro%20Servo%20-%20High%20Torque%20Metal%20Gear/1143%20Micro%20Servo%20High%20Torque%20Metal%20Gear.step",
+    "source": "1143 Micro Servo - High Torque Metal Gear/1143 Micro Servo High Torque Metal Gear.step",
+    "sha": "d03ce99e2205de94c9ad9576dd4b293c59e5aed5"
+  },
+  {
+    "kind": "digits",
+    "url": "https://raw.githubusercontent.com/adafruit/Adafruit_CAD_Parts/0be074c1c4855bdb660f1d18809d5897756d6f3c/1264%201.2in%207%20Segment%20Display/1.2in%207%20Segment%20Display.step",
+    "source": "1264 1.2in 7 Segment Display/1.2in 7 Segment Display.step",
+    "sha": "e10e1e5d07de840d6a2ba1771754c230f18b64ef"
+  },
+  {
+    "kind": "touch",
+    "url": "https://raw.githubusercontent.com/adafruit/Adafruit_CAD_Parts/0be074c1c4855bdb660f1d18809d5897756d6f3c/1374%20Capacitive%20Touch%20Breakout%20ATA42QT1010/1374%20AT42QT1010%20Breakout.step",
+    "source": "1374 Capacitive Touch Breakout ATA42QT1010/1374 AT42QT1010 Breakout.step",
+    "sha": "559d17c4865170a167ea2136ada92ad58913294b"
+  },
+  {
+    "kind": "strip",
+    "url": "https://raw.githubusercontent.com/adafruit/Adafruit_CAD_Parts/0be074c1c4855bdb660f1d18809d5897756d6f3c/1376%20NeoPixel%20Strip/1376%20NeoPixel%20Strip.step",
+    "source": "1376 NeoPixel Strip/1376 NeoPixel Strip.step",
+    "sha": "9ec40d8bb8f02b1b8d052b1fd5c3fdc2b7f2dad5"
+  },
+  {
+    "kind": "bar",
+    "url": "https://raw.githubusercontent.com/adafruit/Adafruit_CAD_Parts/0be074c1c4855bdb660f1d18809d5897756d6f3c/1426%208x%20NeoPixel%20Stick/1426%208x%20NeoPixel%20Stick.step",
+    "source": "1426 8x NeoPixel Stick/1426 8x NeoPixel Stick.step",
+    "sha": "7d01cfa7a4bb1495964542b31d05b5a4b06ebad4"
+  },
+  {
+    "kind": "rgb",
+    "url": "https://raw.githubusercontent.com/adafruit/Adafruit_CAD_Parts/0be074c1c4855bdb660f1d18809d5897756d6f3c/2530%203W%20RGB%20LED/2530%203W%20RGB%20LED.step",
+    "source": "2530 3W RGB LED/2530 3W RGB LED.step",
+    "sha": "ad8aafaeeff5213612782786666d7d0bea214c18"
+  },
+  {
+    "kind": "pressure",
+    "url": "https://raw.githubusercontent.com/adafruit/Adafruit_CAD_Parts/0be074c1c4855bdb660f1d18809d5897756d6f3c/2652%20Adafruit%20BME280/Adafruit%20BME280.step",
+    "source": "2652 Adafruit BME280/Adafruit BME280.step",
+    "sha": "a1b081461f37279d640500fdec4bceb3734d039d"
+  },
+  {
+    "kind": "relay",
+    "url": "https://raw.githubusercontent.com/adafruit/Adafruit_CAD_Parts/0be074c1c4855bdb660f1d18809d5897756d6f3c/3191%20Power%20Relay%20FeatherWing/3191%20Power%20Relay%20FeatherWing.step",
+    "source": "3191 Power Relay FeatherWing/3191 Power Relay FeatherWing.step",
+    "sha": "3623387e799d3d7c1d5ce56ac6851c82f92bd7bf"
+  },
+  {
+    "kind": "toggle",
+    "url": "https://raw.githubusercontent.com/adafruit/Adafruit_CAD_Parts/0be074c1c4855bdb660f1d18809d5897756d6f3c/3221%20Toggle%20Switch/3221%20Toggle%20Switch.step",
+    "source": "3221 Toggle Switch/3221 Toggle Switch.step",
+    "sha": "f8e0d1fe8a877418e54fcebe676b424a46983d8c"
+  },
+  {
+    "kind": "encoder",
+    "url": "https://raw.githubusercontent.com/adafruit/Adafruit_CAD_Parts/0be074c1c4855bdb660f1d18809d5897756d6f3c/4991%20QT%20Rotary%20Encoder/4991%20QT%20Rotary%20Encoder.step",
+    "source": "4991 QT Rotary Encoder/4991 QT Rotary Encoder.step",
+    "sha": "2107b00831da2457a73127fe0769ce9b7aca1aed"
+  },
+  {
+    "kind": "stick",
+    "url": "https://raw.githubusercontent.com/adafruit/Adafruit_CAD_Parts/0be074c1c4855bdb660f1d18809d5897756d6f3c/512%20Analog%202-axis%20Joystick/512%20Analog%202-axis%20Joystick.step",
+    "source": "512 Analog 2-axis Joystick/512 Analog 2-axis Joystick.step",
+    "sha": "0251e5fa74cfa2ed7d5015b5b1debc48d03fd428"
+  },
+  {
+    "kind": "dial",
+    "url": "https://raw.githubusercontent.com/adafruit/Adafruit_CAD_Parts/0be074c1c4855bdb660f1d18809d5897756d6f3c/562%2010K%20Potentiometer/562%2010K%20Potentiometer.step",
+    "source": "562 10K Potentiometer/562 10K Potentiometer.step",
+    "sha": "4e8ddc2dd0f52611e7426f958b60d287dcae6d81"
+  },
+  {
+    "kind": "sound",
+    "url": "https://raw.githubusercontent.com/adafruit/Adafruit_CAD_Parts/0be074c1c4855bdb660f1d18809d5897756d6f3c/6049%20I2S%20MEMS%20Microphone/6049%20I2S%20MEMS%20Microphone.step",
+    "source": "6049 I2S MEMS Microphone/6049 I2S MEMS Microphone.step",
+    "sha": "d6f976b9b0b3e054b0ad0767ee5a2e17af575e4f"
+  },
+  {
+    "kind": "soil",
+    "url": "https://raw.githubusercontent.com/adafruit/Adafruit_CAD_Parts/0be074c1c4855bdb660f1d18809d5897756d6f3c/6362%20Simple%20Soil%20Moisture%20Sensor/6362%20Simple%20Soil%20Moisture%20Sensor.step",
+    "source": "6362 Simple Soil Moisture Sensor/6362 Simple Soil Moisture Sensor.step",
+    "sha": "7ff7510e88f2788718f201f6b60f4044b735209c"
+  },
+  {
+    "kind": "motor",
+    "url": "https://raw.githubusercontent.com/adafruit/Adafruit_CAD_Parts/0be074c1c4855bdb660f1d18809d5897756d6f3c/711%20DC%20Toy%20Motor/711%20DC%20Toy%20Motor.step",
+    "source": "711 DC Toy Motor/711 DC Toy Motor.step",
+    "sha": "9fcbb777609e2643289a8eff55cd4c605fec2dcf"
+  },
+  {
+    "kind": "stepper",
+    "url": "https://raw.githubusercontent.com/adafruit/Adafruit_CAD_Parts/0be074c1c4855bdb660f1d18809d5897756d6f3c/858%20Stepper%20Motor%205VDC/858%20Stepper%20Motor%205VDC.step",
+    "source": "858 Stepper Motor 5VDC/858 Stepper Motor 5VDC.step",
+    "sha": "3ca2e4d17b7ae79a033da81cdade898652d8e471"
+  },
+  {
+    "kind": "matrix",
+    "url": "https://raw.githubusercontent.com/adafruit/Adafruit_CAD_Parts/0be074c1c4855bdb660f1d18809d5897756d6f3c/870%20Mini%208x8%20LED%20Matrix%20Backpack/870%20Mini%208x8%20LED%20Matrix%20Backpack.step",
+    "source": "870 Mini 8x8 LED Matrix Backpack/870 Mini 8x8 LED Matrix Backpack.step",
+    "sha": "6a51d208e1341ebf94dd33d844598c4ea8daac87"
+  },
+  {
+    "kind": "oled",
+    "url": "https://raw.githubusercontent.com/adafruit/Adafruit_CAD_Parts/0be074c1c4855bdb660f1d18809d5897756d6f3c/938%20Mono%20128x64%20OLED%20Stemma/938%20Mono%20128x64%20OLED%20Stemma.step",
+    "source": "938 Mono 128x64 OLED Stemma/938 Mono 128x64 OLED Stemma.step",
+    "sha": "99f329e0051aedee7da75708f832f6abb5d6fd28"
+  },
+  {
+    "kind": "button",
+    "url": "https://raw.githubusercontent.com/adafruit/Adafruit_CAD_Parts/0be074c1c4855bdb660f1d18809d5897756d6f3c/1119%20Tactile%20Switch%2012mm%20%28B3F-40XX%29/1119-12mm-TactileSwitch.step",
+    "source": "1119 Tactile Switch 12mm (B3F-40XX)/1119-12mm-TactileSwitch.step",
+    "sha": "ff21db318951981d7ef71cd21a9cc625206e1473"
+  },
+  {
+    "kind": "bread",
+    "url": "https://raw.githubusercontent.com/adafruit/Adafruit_CAD_Parts/0be074c1c4855bdb660f1d18809d5897756d6f3c/64%20Halfsize%20Breadboard/64%20Halfsize%20Breadboard.step",
+    "source": "64 Halfsize Breadboard/64 Halfsize Breadboard.step",
+    "sha": "9576628fac323404945134b8ba9743f947d0177d"
+  }
+]

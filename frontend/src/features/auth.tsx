@@ -80,11 +80,14 @@ export function useAvatarUrl(avatarPath?: string | null) {
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
-  const [restoring, setRestoring] = useState<boolean>(() => Boolean(getCsrfToken()));
+  const [restoring, setRestoring] = useState<boolean>(() =>
+    Boolean(getCsrfToken()),
+  );
   const queryClient = useQueryClient();
   const navigate = useNavigate();
 
   const clearLocalSession = () => {
+    sessionStorage.removeItem("lab-role");
     setUser(null);
     setToken(null);
     queryClient.clear();
@@ -186,7 +189,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   return (
     <AuthContext.Provider
       value={{
-        user,
+        user:
+          user && sessionStorage.getItem("lab-role")
+            ? {
+                ...user,
+                role: (sessionStorage.getItem("lab-role") === "lecturer"
+                  ? "student"
+                  : sessionStorage.getItem("lab-role")) as User["role"],
+              }
+            : user,
         restoring,
         login,
         verifyLogin2fa,
@@ -287,20 +298,20 @@ export function LoginPage() {
           <span className="brand-mark">
             <ExperimentOutlined />
           </span>
-          EPU Lab<span className="version">LAB MANAGEMENT</span>
+          EPU Lab<span className="version">VIRTUAL IOT LAB</span>
         </div>
         <div>
-          <span className="eyebrow">KẾT NỐI TRI THỨC · CHIA SẺ THIẾT BỊ</span>
+          <span className="eyebrow">PHÒNG THỰC HÀNH IOT</span>
           <h1>
-            Mỗi thiết bị.
+            Lắp mạch.
             <br />
-            Một cơ hội
+            Lập trình.
             <br />
-            <em>khám phá.</em>
+            <em>Khám phá.</em>
           </h1>
           <p>
-            Quản lý thiết bị, theo dõi mượn trả, quét AI Vision &amp; bảo mật
-            nhiều lớp chuẩn OWASP.
+            Thử nghiệm với cảm biến ảo, quan sát tín hiệu trực tiếp và mượn linh
+            kiện cho buổi thực hành.
           </p>
         </div>
         <span className="login-foot">
@@ -595,9 +606,10 @@ export function LoginPage() {
             </Form>
           )}
           <p className="login-note">
-            Tài khoản mẫu: admin@epu.vn (Quản trị) · user@epu.vn (Sinh viên).
+            Dùng tài khoản được cấp để truy cập lớp học của bạn.
             <br />
-            Mật khẩu băm Argon2id · Phiên bảo vệ bằng HttpOnly Cookie &amp; CSRF.
+            Mật khẩu băm Argon2id · Phiên bảo vệ bằng HttpOnly Cookie &amp;
+            CSRF.
           </p>
         </div>
         <span className="muted">

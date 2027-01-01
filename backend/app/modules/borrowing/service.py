@@ -17,7 +17,11 @@ from app.modules.inventory.models import Equipment
 
 def scoped(user):
     query = select(Loan)
-    return query.where(Loan.student_id == user.id) if user.role == "student" else query
+    return (
+        query.where(Loan.student_id == user.id)
+        if getattr(user, "active_role", user.role) not in ("admin", "staff")
+        else query
+    )
 
 
 def get_loan(db, loan_id, user, lock=False):
@@ -75,7 +79,7 @@ def create(db, body, actor, request_key=None):
 def transition(db, loan_id, action, actor, body=None):
     loan = get_loan(db, loan_id, actor, lock=True)
     before = {"status": loan.status, "due_at": loan.due_at.isoformat()}
-    if action != "cancel" and actor.role not in ("staff", "admin"):
+    if action != "cancel" and getattr(actor, "active_role", actor.role) not in ("staff", "admin"):
         raise AppError(403, "FORBIDDEN", "Chỉ cán bộ được thực hiện thao tác này")
     transitions = {
         "approve": ("PENDING", "APPROVED"),
@@ -86,7 +90,10 @@ def transition(db, loan_id, action, actor, body=None):
     if action == "cancel":
         if loan.status not in ("PENDING", "APPROVED"):
             raise AppError(409, "INVALID_TRANSITION", "Chỉ hủy được phiếu trước khi bàn giao")
-        if actor.role == "student" and loan.status != "PENDING":
+        if (
+            getattr(actor, "active_role", actor.role) not in ("admin", "staff")
+            and loan.status != "PENDING"
+        ):
             raise AppError(403, "FORBIDDEN", "Phiếu đã duyệt chỉ có cán bộ được hủy")
         target = "CANCELLED"
     else:

@@ -167,7 +167,11 @@ def verify_csrf(request: Request) -> None:
             raise AppError(403, "CSRF_ORIGIN_MISMATCH", "Nguồn yêu cầu không được phép")
 
 
-def get_user(db: Db, credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)]):
+def get_user(
+    request: Request,
+    db: Db,
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
+):
     try:
         if not credentials:
             raise ValueError()
@@ -184,6 +188,13 @@ def get_user(db: Db, credentials: Annotated[HTTPAuthorizationCredentials | None,
             raise ValueError()
         if int(payload["tv"]) != int(user.token_version or 1):
             raise ValueError()
+        selected = request.headers.get("X-Lab-Role") or user.role
+        if selected != user.role:
+            from app.lab import LabRole
+
+            if db.get(LabRole, (user.id, selected)) is None:
+                raise AppError(403, "ROLE_REVOKED", "Vai trò chưa được cấp")
+        user.active_role = selected
         return user
     except (jwt.InvalidTokenError, ValueError, TypeError, KeyError):
         raise AppError(401, "UNAUTHENTICATED", "Vui lòng đăng nhập lại") from None
@@ -193,7 +204,7 @@ CurrentUser = Annotated[User, Depends(get_user)]
 
 
 def require_staff(user: CurrentUser, request: Request, db: Db):
-    if user.role not in ("staff", "admin"):
+    if getattr(user, "active_role", user.role) not in ("staff", "admin"):
         record(
             db,
             user,
@@ -210,7 +221,7 @@ def require_staff(user: CurrentUser, request: Request, db: Db):
 
 
 def require_admin(user: CurrentUser, request: Request, db: Db):
-    if user.role != "admin":
+    if getattr(user, "active_role", user.role) != "admin":
         record(
             db,
             user,

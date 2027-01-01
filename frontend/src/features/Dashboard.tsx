@@ -1,4 +1,14 @@
-import { Alert, Button, Card, Col, Row, Statistic, Table, Tag } from "antd";
+import {
+  Space,
+  Alert,
+  Button,
+  Card,
+  Col,
+  Row,
+  Statistic,
+  Table,
+  Tag,
+} from "antd";
 import {
   ArrowRightOutlined,
   CheckCircleOutlined,
@@ -30,6 +40,121 @@ export default function Dashboard() {
     refetchInterval: 15000,
   });
   const data = query.data;
+  const role = sessionStorage.getItem("lab-role") || user?.role;
+  const learning = role === "lecturer" || role === "student";
+  const lab = useQuery({
+    queryKey: ["workspace", user?.id, role],
+    queryFn: () =>
+      api<{
+        class: unknown[];
+        task: { data: { due: string; title: string } }[];
+        submission: unknown[];
+        project: unknown[];
+      }>("/lab/workspace"),
+    enabled: learning,
+  });
+  const next = lab.data?.task
+    .filter((t) => Date.parse(t.data.due) > Date.now())
+    .sort((a, b) => Date.parse(a.data.due) - Date.parse(b.data.due))[0];
+  if (learning && lab.data)
+    return (
+      <section className="learning">
+        <div className="page-heading">
+          <div>
+            <span className="eyebrow">
+              {role === "lecturer" ? "GIẢNG DẠY" : "THỰC HÀNH"}　 /　 EPU LAB
+            </span>
+            <h1>Chào {user?.full_name.split(" ").at(-1)}</h1>
+          </div>
+          <Link to="/classes">
+            <Button>Lớp học của tôi</Button>
+          </Link>
+        </div>
+        <div className="dashboard-banner">
+          <div>
+            <Tag color="green">IoT STUDIO</Tag>
+            <h2>
+              {role === "lecturer"
+                ? "Tổ chức buổi thực hành"
+                : "Bắt đầu từ một mạch điện"}
+            </h2>
+            <p>18 bài mẫu · Python và Blockly · Dữ liệu MQTT trực tiếp</p>
+            <Link to={role === "lecturer" ? "/classes" : "/lab"}>
+              {role === "lecturer"
+                ? "Giao bài và nhận xét"
+                : "Mở phòng Lab IoT"}{" "}
+              <ArrowRightOutlined />
+            </Link>
+          </div>
+          <svg viewBox="0 0 320 180" width="34%" aria-hidden="true">
+            <g fill="none" stroke="#448673" strokeWidth="3">
+              {[0, 1, 2, 3].map((i) => (
+                <path
+                  key={i}
+                  d={`M20 ${26 + i * 34} h45 l28 24 h105 l30 -20 h70`}
+                />
+              ))}
+            </g>
+            <rect
+              x="103"
+              y="14"
+              width="94"
+              height="150"
+              rx="10"
+              fill="#134438"
+            />
+            <rect x="118" y="39" width="64" height="75" rx="3" fill="#c6d6c9" />
+            <text
+              x="150"
+              y="81"
+              fontSize="13"
+              textAnchor="middle"
+              fill="#224437"
+            >
+              ESP32
+            </text>
+            {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => (
+              <g key={i} fill="#dcb269">
+                <circle cx="108" cy={27 + i * 14} r="3" />
+                <circle cx="192" cy={27 + i * 14} r="3" />
+              </g>
+            ))}
+            <circle cx="150" cy="137" r="5" fill="#adf9b1" />
+          </svg>
+        </div>
+        <div className="stock-grid">
+          {[
+            ["Dự án", lab.data.project.length, "projects"],
+            ["Lớp học", lab.data.class.length, "classes"],
+            ["Bài được giao", lab.data.task.length, "classes"],
+            ["Lượt nộp", lab.data.submission.length, "classes"],
+          ].map(([title, n, to]) => (
+            <Link key={title} to={"/" + to}>
+              <small>{title}</small>
+              <h2>{n}</h2>
+            </Link>
+          ))}
+        </div>
+        <Card title="Tiếp tục học tập" style={{ marginTop: 18 }}>
+          <Space wrap>
+            <Link to="/projects">
+              <Button>Dự án đã lưu</Button>
+            </Link>
+            <Link to="/lab">
+              <Button type="primary">Thư viện mạch</Button>
+            </Link>
+            <Link to="/loans/new">
+              <Button>Mượn linh kiện</Button>
+            </Link>
+          </Space>
+          {next && (
+            <p>
+              Hạn gần nhất · {next.data.title} · {date(next.data.due)}
+            </p>
+          )}
+        </Card>
+      </section>
+    );
   return (
     <>
       <div className="page-heading">
@@ -57,9 +182,9 @@ export default function Dashboard() {
             <br />
             Kiến tạo ngày mai.
           </h2>
-          <p>Tra cứu thiết bị và bắt đầu buổi thực hành tiếp theo của bạn.</p>
-          <Link to="/equipment">
-            Khám phá danh mục <ArrowRightOutlined />
+          <p>Lắp mạch, viết Python và xem tín hiệu cảm biến trực tiếp.</p>
+          <Link to="/lab">
+            Mở phòng Lab IoT <ArrowRightOutlined />
           </Link>
         </div>
         <div className="banner-art">

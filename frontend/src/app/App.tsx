@@ -1,3 +1,4 @@
+import { RoleSwitch } from "../features/RoleSwitch";
 import { lazy, Suspense } from "react";
 import { Avatar, Button, Layout, Menu, Spin, Tag } from "antd";
 import {
@@ -34,7 +35,11 @@ const ProfilePage = lazy(() => import("../features/ProfilePage"));
 const ContactPage = lazy(() => import("../features/ContactPage"));
 const SecureChatPage = lazy(() => import("../features/SecureChatPage"));
 const ChatAssistant = lazy(() => import("../features/ChatAssistant"));
+const Studio = lazy(() => import("../features/Studio"));
 const labels: Record<string, string> = {
+  lab: "Phòng Lab IoT",
+  projects: "Dự án của tôi",
+  classes: "Lớp học",
   dashboard: "Tổng quan",
   equipment: "Thiết bị",
   loans: "Mượn & trả",
@@ -57,6 +62,9 @@ function Shell() {
   const key = location.pathname.split("/")[1] || "dashboard";
   const items = [
     { key: "dashboard", icon: <AppstoreOutlined />, label: "Tổng quan" },
+    { key: "lab", icon: <ExperimentOutlined />, label: labels.lab },
+    { key: "projects", icon: <AppstoreOutlined />, label: labels.projects },
+    { key: "classes", icon: <TeamOutlined />, label: labels.classes },
     { key: "equipment", icon: <ExperimentOutlined />, label: "Thiết bị" },
     { key: "loans", icon: <SwapOutlined />, label: "Mượn & trả" },
     { key: "messages", icon: <LockOutlined />, label: "Nhắn tin bảo mật" },
@@ -90,7 +98,7 @@ function Shell() {
             <ExperimentOutlined />
           </span>
           <span className="brand-name">
-            EPU Lab<small>LAB MANAGEMENT</small>
+            EPU Lab<small>VIRTUAL IOT LAB</small>
           </span>
         </div>
         <div className="sidebar-caption">KHÔNG GIAN LÀM VIỆC</div>
@@ -103,13 +111,13 @@ function Shell() {
         />
         <div className="sidebar-bottom">
           <ExperimentOutlined />
-          <strong>Quản lý. An toàn.</strong>
+          <strong>IoT Studio</strong>
           <p>
-            Quản lý thiết bị tập trung.
+            Lắp ráp và lập trình.
             <br />
-            AI Vision &amp; Bảo mật OWASP.
+            Thử nghiệm và kiểm chứng.
           </p>
-          <Tag color="green">Node.js BFF · FastAPI</Tag>
+          <Tag color="green">EPU • Virtual Lab</Tag>
         </div>
       </Layout.Sider>
       <Layout>
@@ -118,6 +126,7 @@ function Shell() {
             Không gian phòng Lab <span className="breadcrumb-slash">/</span>{" "}
             <b>{labels[key]}</b>
           </span>
+          <RoleSwitch />
           <SpaceUser />
           <Button
             type="text"
@@ -135,6 +144,13 @@ function Shell() {
             }
           >
             <Routes>
+              {["lab", "projects", "classes"].map((page) => (
+                <Route
+                  key={page}
+                  path={"/" + page}
+                  element={<Studio page={page} />}
+                />
+              ))}
               <Route path="/dashboard" element={<Dashboard />} />
               <Route path="/equipment/*" element={<EquipmentPage />} />
               <Route path="/loans/*" element={<LoansPage />} />
@@ -165,14 +181,12 @@ function Shell() {
             </Routes>
           </Suspense>
           <footer className="app-footer">
-            <span>EPU Lab · Hệ thống quản lý thiết bị phòng Lab</span>
+            <span>EPU Lab · Phòng thực hành IoT</span>
             <span>Thiết kế cho học tập &amp; thực hành web an toàn</span>
           </footer>
         </Layout.Content>
       </Layout>
-      <Suspense fallback={null}>
-        <ChatAssistant />
-      </Suspense>
+      <Suspense fallback={null}>{key !== "lab" && <ChatAssistant />}</Suspense>
     </Layout>
   );
 }
@@ -196,7 +210,10 @@ function SpaceUser() {
       <span>
         <b>{user?.full_name}</b>
         <small>
-          {user && roles[user.role]}
+          {user &&
+            (sessionStorage.getItem("lab-role") === "lecturer"
+              ? "Giảng viên"
+              : roles[user.role])}
           {user?.student_code ? ` · ${user.student_code}` : ""}
         </small>
       </span>

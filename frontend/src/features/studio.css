@@ -1,0 +1,313 @@
+.iot {
+  --paper: white;
+  --rim: #dce6df;
+  --ink: #143e35;
+  --muted: #567169;
+  color: var(--ink);
+  max-width: 1600px;
+  margin: auto;
+}
+.iot.night {
+  --paper: #142725;
+  --rim: #35524c;
+  --ink: #e4f7e5;
+  --muted: #b6cdc1;
+  background: #0a1919;
+  padding: 16px;
+  border-radius: 20px;
+  color-scheme: dark;
+}
+.iot header {
+  color: #f6ffe7;
+  background:
+    radial-gradient(
+      circle at 90% 50%,
+      transparent 0 83px,
+      #bcfdb935 84px 85px,
+      transparent 86px 119px,
+      #bcfdb920 120px 121px,
+      transparent 122px
+    ),
+    linear-gradient(113deg, #102f2b, #246351);
+  padding: clamp(22px, 4vw, 54px);
+  border-radius: 24px;
+  margin-bottom: 24px;
+}
+.iot h1 {
+  color: inherit;
+  font-size: clamp(26px, 3.3vw, 45px);
+  letter-spacing: -0.04em;
+  margin: 12px 0;
+}
+.iot h3,
+.iot h2,
+.iot p {
+  color: inherit;
+}
+.iot header small,
+.iot header p {
+  color: #d5e9ca;
+}
+.iot header label {
+  cursor: pointer;
+  border-bottom: 1px solid;
+}
+.iot article,
+.coursegrid button {
+  border: 1px solid var(--rim);
+  background: var(--paper);
+  padding: 20px;
+  border-radius: 18px;
+  margin: 8px 0;
+  min-width: 0;
+}
+.coursegrid,
+.bench {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr));
+}
+.coursegrid button {
+  text-align: left;
+  cursor: pointer;
+  color: var(--ink);
+  min-height: 150px;
+  transition: 0.18s;
+  margin: 0;
+  font: inherit;
+}
+.coursegrid button:hover {
+  transform: translateY(-3px);
+  border-color: #409876;
+  box-shadow: 0 12px 24px #133d3110;
+}
+.iot small {
+  letter-spacing: 0.07em;
+  font-weight: 600;
+  color: var(--muted);
+}
+.coursegrid h3 {
+  font-size: 19px;
+  margin: 20px 0 8px;
+}
+.coursegrid span {
+  color: var(--muted);
+}
+.labrow {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin: 10px 0 16px;
+}
+.labrow label {
+  display: grid;
+  gap: 5px;
+}
+.labrow input {
+  accent-color: #299878;
+}
+.iot .chip {
+  position: relative;
+  width: 132px;
+  background: var(--paper);
+  border: 1px solid #86a698;
+  color: var(--ink);
+  border-radius: 10px;
+  padding: 12px;
+  box-shadow: 0 4px 15px #142c2412;
+}
+.chip small,
+.chip strong {
+  display: block;
+  margin-top: 4px;
+}
+.chip.lit {
+  box-shadow: 0 0 0 3px #26bc8544;
+  background: #c8f8de;
+  color: #104439;
+}
+.chip.selected {
+  outline: 3px solid #dd9131;
+}
+.iot .controller {
+  height: 235px;
+  background: #123c35;
+  color: #dcfbcf;
+  text-align: center;
+  padding: 22px 5px;
+}
+.controller small {
+  color: #cbead3;
+}
+.iot .react-flow__handle {
+  width: 10px;
+  height: 10px;
+  background: #eabb60;
+}
+.processor {
+  border: 4px double #91a8a5;
+  background: #263632;
+  color: #cfdfd8;
+  margin: 22px auto;
+  padding: 24px 0;
+  width: 84px;
+  font: 18px monospace;
+}
+.iot pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: #182824;
+  color: #caefcc;
+  padding: 14px;
+  border-radius: 10px;
+}
+.iot [role="alert"] {
+  color: #c7482b;
+}
+.printonly {
+  display: none;
+}
+@media (min-width: 1220px) {
+  .bench {
+    grid-template-columns: minmax(0, 1.4fr) minmax(350px, 1fr);
+  }
+}
+@media print {
+  .app-shell aside,
+  .app-shell .topbar,
+  .app-footer,
+  .tools,
+  .bench article:nth-child(2),
+  .react-flow__controls,
+  .iot button,
+  .iot input,
+  .iot .ant-select {
+    display: none !important;
+  }
+  .printonly {
+    display: block;
+  }
+  .iot article {
+    break-inside: avoid;
+  }
+  .bench {
+    display: block;
+  }
+  .app-shell .main-content {
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+  .iot {
+    print-color-adjust: exact;
+  }
+}
+
+.iot details {
+  margin: 12px 0;
+}
+.iot summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+@media screen {
+  .iot.wide {
+    position: fixed;
+    inset: 0;
+    z-index: 900;
+    max-width: none;
+    background: var(--paper);
+    padding: 22px;
+    overflow: auto;
+    border-radius: 0;
+  }
+}
+@media (min-width: 1220px) {
+  .bench.visual {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.iot .blocklyMainBackground {
+  stroke: #d7e4dd;
+}
+.work .runbar {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 10px;
+  background: var(--paper);
+  border: 1px solid var(--rim);
+  border-radius: 14px;
+  box-shadow: 0 4px 12px #102f2b0a;
+}
+.work .runbar [role="alert"] {
+  margin: 0 4px;
+  flex: 1 0 100%;
+  color: var(--ink);
+  border-left: 3px solid #e37e40;
+  padding-left: 8px;
+  overflow-wrap: anywhere;
+}
+.work .runbar h2 {
+  font-size: 18px;
+  margin: 0 auto 0 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+  flex: 1;
+}
+@media screen {
+  .work .runbar {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+  }
+}
+@media screen and (max-width: 900px) {
+  .work .runbar h2 {
+    flex-basis: 100%;
+    font-size: 15px;
+  }
+  .work .runbar {
+    gap: 6px;
+    padding: 7px;
+  }
+  .work .runbar button {
+    padding-inline: 9px;
+  }
+}
+@media screen and (max-width: 540px) {
+  .work .runbar .focusbtn {
+    order: 4;
+    flex: 1 0 100%;
+    height: 26px;
+  }
+  .work .runbar button {
+    flex: 1;
+  }
+  .iot.wide {
+    padding: 8px;
+  }
+}
+.iot .focusbtn {
+  font-size: 12px;
+}
+
+.lesson-models {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  margin-top: 12px;
+  flex-wrap: wrap;
+}
+.lesson-models img {
+  width: clamp(36px, 3.5vw, 50px);
+  height: auto;
+  border-radius: 8px;
+  background: #f0f4f1;
+}
+.coursegrid button .lesson-models + h3 {
+  margin-top: 11px;
+}

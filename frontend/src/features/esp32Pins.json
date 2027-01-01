@@ -1,0 +1,230 @@
+[
+  {
+    "id": "J2_01",
+    "label": "3V3",
+    "gpio": null,
+    "role": "power"
+  },
+  {
+    "id": "J2_02",
+    "label": "EN",
+    "gpio": null,
+    "role": "enable"
+  },
+  {
+    "id": "J2_03",
+    "label": "VP",
+    "gpio": 36,
+    "role": "input"
+  },
+  {
+    "id": "J2_04",
+    "label": "VN",
+    "gpio": 39,
+    "role": "input"
+  },
+  {
+    "id": "J2_05",
+    "label": "IO34",
+    "gpio": 34,
+    "role": "input"
+  },
+  {
+    "id": "J2_06",
+    "label": "IO35",
+    "gpio": 35,
+    "role": "input"
+  },
+  {
+    "id": "J2_07",
+    "label": "IO32",
+    "gpio": 32,
+    "role": "io"
+  },
+  {
+    "id": "J2_08",
+    "label": "IO33",
+    "gpio": 33,
+    "role": "io"
+  },
+  {
+    "id": "J2_09",
+    "label": "IO25",
+    "gpio": 25,
+    "role": "io"
+  },
+  {
+    "id": "J2_10",
+    "label": "IO26",
+    "gpio": 26,
+    "role": "io"
+  },
+  {
+    "id": "J2_11",
+    "label": "IO27",
+    "gpio": 27,
+    "role": "io"
+  },
+  {
+    "id": "J2_12",
+    "label": "IO14",
+    "gpio": 14,
+    "role": "io"
+  },
+  {
+    "id": "J2_13",
+    "label": "IO12",
+    "gpio": 12,
+    "role": "io"
+  },
+  {
+    "id": "J2_14",
+    "label": "GND",
+    "gpio": null,
+    "role": "power"
+  },
+  {
+    "id": "J2_15",
+    "label": "IO13",
+    "gpio": 13,
+    "role": "io"
+  },
+  {
+    "id": "J2_16",
+    "label": "D2",
+    "gpio": 9,
+    "role": "flash"
+  },
+  {
+    "id": "J2_17",
+    "label": "D3",
+    "gpio": 10,
+    "role": "flash"
+  },
+  {
+    "id": "J2_18",
+    "label": "CMD",
+    "gpio": 11,
+    "role": "flash"
+  },
+  {
+    "id": "J2_19",
+    "label": "5V",
+    "gpio": null,
+    "role": "power"
+  },
+  {
+    "id": "J3_01",
+    "label": "GND",
+    "gpio": null,
+    "role": "power"
+  },
+  {
+    "id": "J3_02",
+    "label": "IO23",
+    "gpio": 23,
+    "role": "io"
+  },
+  {
+    "id": "J3_03",
+    "label": "IO22",
+    "gpio": 22,
+    "role": "io"
+  },
+  {
+    "id": "J3_04",
+    "label": "TX",
+    "gpio": 1,
+    "role": "io"
+  },
+  {
+    "id": "J3_05",
+    "label": "RX",
+    "gpio": 3,
+    "role": "io"
+  },
+  {
+    "id": "J3_06",
+    "label": "IO21",
+    "gpio": 21,
+    "role": "io"
+  },
+  {
+    "id": "J3_07",
+    "label": "GND",
+    "gpio": null,
+    "role": "power"
+  },
+  {
+    "id": "J3_08",
+    "label": "IO19",
+    "gpio": 19,
+    "role": "io"
+  },
+  {
+    "id": "J3_09",
+    "label": "IO18",
+    "gpio": 18,
+    "role": "io"
+  },
+  {
+    "id": "J3_10",
+    "label": "IO5",
+    "gpio": 5,
+    "role": "io"
+  },
+  {
+    "id": "J3_11",
+    "label": "IO17",
+    "gpio": 17,
+    "role": "io"
+  },
+  {
+    "id": "J3_12",
+    "label": "IO16",
+    "gpio": 16,
+    "role": "io"
+  },
+  {
+    "id": "J3_13",
+    "label": "IO4",
+    "gpio": 4,
+    "role": "io"
+  },
+  {
+    "id": "J3_14",
+    "label": "IO0",
+    "gpio": 0,
+    "role": "io"
+  },
+  {
+    "id": "J3_15",
+    "label": "IO2",
+    "gpio": 2,
+    "role": "io"
+  },
+  {
+    "id": "J3_16",
+    "label": "IO15",
+    "gpio": 15,
+    "role": "io"
+  },
+  {
+    "id": "J3_17",
+    "label": "D1",
+    "gpio": 8,
+    "role": "flash"
+  },
+  {
+    "id": "J3_18",
+    "label": "D0",
+    "gpio": 7,
+    "role": "flash"
+  },
+  {
+    "id": "J3_19",
+    "label": "CLK",
+    "gpio": 6,
+    "role": "flash"
+  }
+]

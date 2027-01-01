@@ -8,6 +8,15 @@ import "./style.css";
 const client = new QueryClient({
   defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } },
 });
+const catalogPreview = window.location.pathname === "/models/catalog";
+const Catalog = React.lazy(() => import("./features/Catalog"));
+if (catalogPreview) document.title = "Thư viện linh kiện 3D · EPU Lab";
+const boardPreview = window.location.pathname === "/models/esp32";
+const kitPreview = window.location.pathname === "/models/lab";
+const BenchDemo = React.lazy(() => import("./features/BenchDemo"));
+if (kitPreview) document.title = "Bàn thực hành 3D · EPU Lab";
+const Esp32Viewer = React.lazy(() => import("./features/Esp32Viewer"));
+if (boardPreview) document.title = "ESP32-DevKitC V4 · EPU Lab";
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <ConfigProvider
@@ -40,7 +49,21 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
     >
       <AntApp>
         <QueryClientProvider client={client}>
-          <App />
+          {catalogPreview ? (
+            <React.Suspense fallback="Đang tải thư viện…">
+              <Catalog />
+            </React.Suspense>
+          ) : kitPreview ? (
+            <React.Suspense fallback="Đang tải bàn thực hành…">
+              <BenchDemo />
+            </React.Suspense>
+          ) : boardPreview ? (
+            <React.Suspense fallback="Đang tải ESP32…">
+              <Esp32Viewer />
+            </React.Suspense>
+          ) : (
+            <App />
+          )}
         </QueryClientProvider>
       </AntApp>
     </ConfigProvider>

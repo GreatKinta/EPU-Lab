@@ -47,7 +47,25 @@ services:
     command: ["python", "-m", "app.scripts.prepare_ocr"]
     volumes:
       - ocr_models:/data/ocr
+  mqtt:
+    image: eclipse-mosquitto:2
+    volumes:
+      - ./mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+    networks: [lab_internal]
+    restart: unless-stopped
+  simulator:
+    build: ./simulator
+    networks: [lab_internal]
+    mem_limit: 128m
+    cpus: 0.5
+    pids_limit: 32
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    depends_on: [mqtt]
+    restart: unless-stopped
   backend:
+    networks: [default, lab_internal]
     platform: linux/amd64
     image: labchain-backend-ocr:dev
     build:
@@ -93,6 +111,9 @@ services:
       interval: 5s
       timeout: 3s
       retries: 30
+networks:
+  lab_internal:
+    internal: true
 volumes:
   postgres_data:
   uploads:

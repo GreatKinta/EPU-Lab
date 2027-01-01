@@ -1,0 +1,23 @@
+services:
+  postgres:
+    ports: !reset []
+  migrate:
+    image: labchain-backend:dev
+    volumes:
+      - ./backend:/app:ro
+  backend:
+    image: labchain-backend:dev
+    volumes: !override
+      - ./backend:/app:ro
+    environment:
+      OCR_ENABLED: "false"
+      AI_ENABLED: "false"
+      AI_API_KEY: ""
+    ports: !reset []
+    depends_on: !override
+      migrate: {condition: service_completed_successfully}
+      simulator: {condition: service_started}
+  frontend:
+    image: epu-iot-preview:local
+    ports: !override
+      - "127.0.0.1:5184:80"

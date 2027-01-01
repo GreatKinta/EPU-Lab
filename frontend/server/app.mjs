@@ -20,6 +20,7 @@ const CSP_HEADER = [
   "font-src 'self' data:",
   "connect-src 'self'",
   "media-src 'self' blob:",
+  "frame-src 'self' https://sketchfab.com/models/",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",

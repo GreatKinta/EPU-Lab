@@ -32,7 +32,7 @@ def summary(db: Db, user: CurrentUser):
         .join(Loan, Loan.id == LoanItem.loan_id)
         .where(Loan.status.in_(["APPROVED", "BORROWED", "RETURNED"]))
     )
-    if user.role == "student":
+    if getattr(user, "active_role", user.role) not in ("admin", "staff"):
         popular = popular.where(Loan.student_id == user.id)
     rows = db.execute(
         popular.group_by(Equipment.id, Equipment.name)
@@ -65,7 +65,7 @@ def audit(
     db: Db, user: CurrentUser, page: int = Query(1, ge=1), page_size: int = Query(15, ge=1, le=100)
 ):
     query = select(AuditLog)
-    if user.role == "student":
+    if getattr(user, "active_role", user.role) not in ("admin", "staff"):
         query = query.where(AuditLog.actor_user_id == user.id)
     return {
         "items": [
@@ -137,12 +137,8 @@ def security_overview(db: Db, admin: Admin):
     totp_enabled_users = (
         db.scalar(select(func.count()).select_from(User).where(User.totp_enabled.is_(True))) or 0
     )
-    e2ee_enabled_users = (
-        db.scalar(select(func.count()).select_from(E2eeUserKey)) or 0
-    )
-    e2ee_messages_total = (
-        db.scalar(select(func.count()).select_from(E2eeMessage)) or 0
-    )
+    e2ee_enabled_users = db.scalar(select(func.count()).select_from(E2eeUserKey)) or 0
+    e2ee_messages_total = db.scalar(select(func.count()).select_from(E2eeMessage)) or 0
     active_sessions = (
         db.scalar(
             select(func.count())
@@ -190,8 +186,10 @@ def security_audit(
     stmt = select(AuditLog, User.email, User.full_name).outerjoin(
         User, User.id == AuditLog.actor_user_id
     )
-    count_stmt = select(func.count()).select_from(AuditLog).outerjoin(
-        User, User.id == AuditLog.actor_user_id
+    count_stmt = (
+        select(func.count())
+        .select_from(AuditLog)
+        .outerjoin(User, User.id == AuditLog.actor_user_id)
     )
 
     filters = []
@@ -200,9 +198,7 @@ def security_audit(
     if action and action.strip():
         filters.append(AuditLog.action == action.strip())
     if q and q.strip():
-        escaped = (
-            q.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-        )
+        escaped = q.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
         pattern = f"%{escaped}%"
         filters.append(
             or_(

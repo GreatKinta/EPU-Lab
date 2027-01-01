@@ -11,6 +11,7 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from app.core.config import get_settings
 from app.core.db import engine
 from app.core.errors import AppError
+from app.lab import router as lab_router
 from app.modules.ai.router import router as ai_router
 from app.modules.audit.service import reset_current_request, set_current_request
 from app.modules.borrowing.router import router as borrowing_router
@@ -34,7 +35,13 @@ app.add_middleware(
     allow_origins=settings.cors_origins,
     allow_credentials=True,
     allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
-    allow_headers=["Authorization", "Content-Type", "X-CSRF-Token", "X-Requested-With"],
+    allow_headers=[
+        "Authorization",
+        "Content-Type",
+        "X-CSRF-Token",
+        "X-Requested-With",
+        "X-Lab-Role",
+    ],
 )
 
 
@@ -96,7 +103,9 @@ async def database_error(request, exc):
 
 @app.exception_handler(Exception)
 async def unexpected_error(request: Request, exc: Exception):
-    logging.getLogger(__name__).exception("Unhandled error on %s %s", request.method, request.url.path)
+    logging.getLogger(__name__).exception(
+        "Unhandled error on %s %s", request.method, request.url.path
+    )
     return JSONResponse(
         status_code=500,
         content={
@@ -124,6 +133,7 @@ def ready():
         )
 
 
+app.include_router(lab_router, prefix="/api/v1")
 app.include_router(identity_router, prefix="/api/v1")
 app.include_router(inventory_router, prefix="/api/v1")
 app.include_router(borrowing_router, prefix="/api/v1")

@@ -1,8 +1,10 @@
 import type { User } from "./types";
 
 let accessToken: string | null = null;
-let inflightRefresh: Promise<{ access_token: string; user: User } | null> | null =
-  null;
+let inflightRefresh: Promise<{
+  access_token: string;
+  user: User;
+} | null> | null = null;
 
 export function setToken(value: string | null) {
   accessToken = value;
@@ -78,6 +80,9 @@ export async function request(
   allowRetry = true,
 ): Promise<Response> {
   const headers = new Headers(options.headers);
+  const role = sessionStorage.getItem("lab-role");
+  if (role && !path.startsWith("/auth/") && path !== "/lab/roles")
+    headers.set("X-Lab-Role", role);
   if (accessToken) headers.set("Authorization", `Bearer ${accessToken}`);
   if (options.body && !(options.body instanceof FormData))
     headers.set("Content-Type", "application/json");
@@ -119,7 +124,9 @@ export async function request(
       response.status,
       firstDetail && error.code === "VALIDATION_ERROR"
         ? firstDetail
-        : error.message || "Yêu cầu không thành công",
+        : error.message ||
+            (typeof error.detail === "string" ? error.detail : null) ||
+            "Yêu cầu không thành công",
       error.details,
     );
   }

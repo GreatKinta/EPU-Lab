@@ -3,6 +3,7 @@ import {
   Alert,
   App,
   Button,
+  Pagination,
   Checkbox,
   Descriptions,
   Drawer,
@@ -93,6 +94,7 @@ function EquipmentThumb({ item }: { item: Equipment }) {
 }
 export default function EquipmentPage() {
   const { user } = useAuth();
+  const [cards, setCards] = useState(false);
   const canEdit = user?.role !== "student";
   const { message, modal } = App.useApp();
   const client = useQueryClient();
@@ -312,7 +314,7 @@ export default function EquipmentPage() {
     code: "Mã thiết bị",
     product_type: "Phân loại",
     stock: "Số lượng",
-    price: "Đơn giá",
+    price: "Giá trị tài sản",
     created_at: "Ngày tạo",
     updated_at: "Cập nhật",
   };
@@ -359,7 +361,7 @@ export default function EquipmentPage() {
           ),
         },
         {
-          title: "ĐƠN GIÁ",
+          title: "GIÁ TRỊ TÀI SẢN",
           dataIndex: "price",
           key: "price",
           sorter: true,
@@ -379,7 +381,9 @@ export default function EquipmentPage() {
           render: (v: string) => date(v),
         },
       ] as TableColumnsType<Equipment>
-    ).filter((c) => columns.includes(String(c.key))),
+    ).filter(
+      (c) => (canEdit || c.key !== "price") && columns.includes(String(c.key)),
+    ),
     {
       title: "THAO TÁC",
       key: "actions",
@@ -535,21 +539,23 @@ export default function EquipmentPage() {
               popupRender={() => (
                 <div className="column-menu">
                   <b>Hiển thị cột</b>
-                  {Object.entries(columnNames).map(([key, label]) => (
-                    <Checkbox
-                      key={key}
-                      checked={columns.includes(key)}
-                      onChange={(e) =>
-                        setColumns(
-                          e.target.checked
-                            ? [...columns, key]
-                            : columns.filter((x) => x !== key),
-                        )
-                      }
-                    >
-                      {label}
-                    </Checkbox>
-                  ))}
+                  {Object.entries(columnNames)
+                    .filter(([key]) => canEdit || key !== "price")
+                    .map(([key, label]) => (
+                      <Checkbox
+                        key={key}
+                        checked={columns.includes(key)}
+                        onChange={(e) =>
+                          setColumns(
+                            e.target.checked
+                              ? [...columns, key]
+                              : columns.filter((x) => x !== key),
+                          )
+                        }
+                      >
+                        {label}
+                      </Checkbox>
+                    ))}
                 </div>
               )}
             >
@@ -579,7 +585,9 @@ export default function EquipmentPage() {
                           `/equipment/export?${new URLSearchParams({
                             format: f,
                             search: debounced,
-                            ...(productType ? { product_type: productType } : {}),
+                            ...(productType
+                              ? { product_type: productType }
+                              : {}),
                           })}`,
                           `equipment.${f}`,
                         ).catch((e) => message.error(e.message)),
@@ -630,58 +638,87 @@ export default function EquipmentPage() {
             action={<Button onClick={() => query.refetch()}>Thử lại</Button>}
           />
         )}
-        <Table
-          rowKey="id"
-          columns={tableColumns}
-          dataSource={query.data?.items}
-          loading={query.isFetching}
-          scroll={{ x: 1100 }}
-          rowSelection={
-            canEdit
-              ? { selectedRowKeys: selected, onChange: setSelected }
-              : undefined
-          }
-          pagination={{
-            current: page,
-            pageSize,
-            total: query.data?.total,
-            showSizeChanger: true,
-            pageSizeOptions: [10, 15],
-            showTotal: (total) => `${total} thiết bị`,
-            onChange: (p, s) => {
-              setPage(p);
-              setPageSize(s);
+        <Button style={{ margin: 12 }} onClick={() => setCards(!cards)}>
+          {cards ? "Xem bảng" : "Xem dạng thẻ"}
+        </Button>
+        {cards ? (
+          <>
+            <div className="stock-grid">
+              {query.data?.items.map((item) => (
+                <button key={item.id} onClick={() => setDetail(item)}>
+                  <PrivateImage item={item} />
+                  <small>{item.code}</small>
+                  <h3>{item.name}</h3>
+                  <span>
+                    {item.quantity_available} / {item.quantity_total}{" "}
+                    {item.unit} khả dụng
+                  </span>
+                </button>
+              ))}
+            </div>
+            <Pagination
+              style={{ margin: 16 }}
+              current={page}
+              pageSize={pageSize}
+              total={query.data?.total}
+              showSizeChanger={false}
+              onChange={setPage}
+            />
+          </>
+        ) : (
+          <Table
+            rowKey="id"
+            columns={tableColumns}
+            dataSource={query.data?.items}
+            loading={query.isFetching}
+            scroll={{ x: 1100 }}
+            rowSelection={
+              canEdit
+                ? { selectedRowKeys: selected, onChange: setSelected }
+                : undefined
+            }
+            pagination={{
+              current: page,
+              pageSize,
+              total: query.data?.total,
+              showSizeChanger: true,
+              pageSizeOptions: [10, 15],
+              showTotal: (total) => `${total} thiết bị`,
+              onChange: (p, s) => {
+                setPage(p);
+                setPageSize(s);
+                setSelected([]);
+              },
+            }}
+            onChange={(_, __, s, extra) => {
+              if (extra.action !== "sort") return;
+              const value = Array.isArray(s) ? s[0] : s;
+              setSort(
+                value?.field && value.order
+                  ? (value.order === "descend" ? "-" : "") + String(value.field)
+                  : "-created_at",
+              );
               setSelected([]);
-            },
-          }}
-          onChange={(_, __, s, extra) => {
-            if (extra.action !== "sort") return;
-            const value = Array.isArray(s) ? s[0] : s;
-            setSort(
-              value?.field && value.order
-                ? (value.order === "descend" ? "-" : "") + String(value.field)
-                : "-created_at",
-            );
-            setSelected([]);
-          }}
-          locale={{
-            emptyText: (
-              <Empty
-                description={
-                  search || productType
-                    ? "Không tìm thấy thiết bị phù hợp"
-                    : "Chưa có thiết bị"
-                }
-              />
-            ),
-          }}
-        />
+            }}
+            locale={{
+              emptyText: (
+                <Empty
+                  description={
+                    search || productType
+                      ? "Không tìm thấy thiết bị phù hợp"
+                      : "Chưa có thiết bị"
+                  }
+                />
+              ),
+            }}
+          />
+        )}
       </section>
       <div className="table-foot">
         <FilterOutlined /> Phím tắt CRUD: <kbd>Alt N</kbd> thêm mới ·{" "}
-        <kbd>Alt S</kbd> lưu · <kbd>Alt F</kbd> tìm kiếm ·{" "}
-        <kbd>Alt C</kbd> nhân bản mục chọn · <kbd>Alt D</kbd> xóa mục chọn ·{" "}
-        <kbd>Alt H</kbd> hủy / trợ giúp.
+        <kbd>Alt S</kbd> lưu · <kbd>Alt F</kbd> tìm kiếm · <kbd>Alt C</kbd> nhân
+        bản mục chọn · <kbd>Alt D</kbd> xóa mục chọn · <kbd>Alt H</kbd> hủy /
+        trợ giúp.
         <Button
           type="link"
           size="small"
@@ -795,7 +832,7 @@ export default function EquipmentPage() {
           </div>
           <Form.Item
             name="price"
-            label="Đơn giá (VND)"
+            label="Giá trị tài sản (VND)"
             rules={[{ required: true, message: "Nhập đơn giá" }]}
           >
             <InputNumber
@@ -868,12 +905,16 @@ export default function EquipmentPage() {
                   children: `${detail.quantity_total} / ${detail.quantity_reserved} / ${detail.quantity_available}`,
                 },
                 { key: "unit", label: "Đơn vị", children: detail.unit },
-                {
-                  key: "price",
-                  label: "Đơn giá",
-                  children: money(detail.price),
-                  span: 2,
-                },
+                ...(canEdit
+                  ? [
+                      {
+                        key: "price",
+                        label: "Giá trị tài sản",
+                        children: money(detail.price),
+                        span: 2,
+                      },
+                    ]
+                  : []),
                 {
                   key: "description",
                   label: "Mô tả",
