@@ -38,6 +38,11 @@ export interface LockedAccountItem {
   locked_until: string;
 }
 export interface SecurityOverview {
+  login_policy?: { attempts: number; minutes: number };
+  checked_at: string;
+  live_runs: number;
+  lab_denials: number;
+  timeline: { at: string; total: number; lab: number; alert: number }[];
   failed_logins_24h: number;
   critical_alerts_24h: number;
   access_denied_24h: number;
@@ -50,6 +55,11 @@ export interface SecurityOverview {
   audit_chain: AuditChainStatus;
 }
 export interface SecurityAuditEntry {
+  incident?: {
+    status: "investigating" | "resolved";
+    by: string;
+    at: string;
+  } | null;
   id: string;
   actor_email: string | null;
   actor_name: string | null;
@@ -142,10 +152,7 @@ export interface Loan {
   }[];
 }
 export type ContactCategory =
-  | "GENERAL"
-  | "EQUIPMENT_ISSUE"
-  | "LOAN_SUPPORT"
-  | "OTHER";
+  "GENERAL" | "EQUIPMENT_ISSUE" | "LOAN_SUPPORT" | "OTHER";
 export type ContactStatus = "OPEN" | "IN_PROGRESS" | "RESOLVED";
 export interface ContactMessage {
   id: string;

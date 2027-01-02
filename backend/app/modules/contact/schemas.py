@@ -39,3 +39,8 @@ class ContactUpdate(BaseModel):
             return value
         cleaned = value.strip()
         return cleaned or None
+
+
+class ReplyCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    body: str = Field(min_length=1, max_length=2000)

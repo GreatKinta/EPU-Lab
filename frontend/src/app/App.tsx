@@ -5,9 +5,10 @@ import {
   AppstoreOutlined,
   CustomerServiceOutlined,
   ExperimentOutlined,
-  LockOutlined,
+  MessageOutlined,
   LogoutOutlined,
   SafetyCertificateOutlined,
+  SecurityScanOutlined,
   SwapOutlined,
   TeamOutlined,
   UserOutlined,
@@ -15,6 +16,7 @@ import {
 import {
   BrowserRouter,
   Navigate,
+  NavLink,
   Route,
   Routes,
   useLocation,
@@ -29,6 +31,7 @@ import {
 const EquipmentPage = lazy(() => import("../features/EquipmentPage"));
 const Dashboard = lazy(() => import("../features/Dashboard"));
 const UsersPage = lazy(() => import("../features/UsersPage"));
+const SecurityLab = lazy(() => import("../features/SecurityLab"));
 const SecurityPage = lazy(() => import("../features/SecurityPage"));
 const LoansPage = lazy(() => import("../features/LoansPage"));
 const ProfilePage = lazy(() => import("../features/ProfilePage"));
@@ -43,11 +46,12 @@ const labels: Record<string, string> = {
   dashboard: "Tổng quan",
   equipment: "Thiết bị",
   loans: "Mượn & trả",
-  messages: "Nhắn tin bảo mật",
-  contact: "Liên hệ & Hỗ trợ",
+  messages: "Hộp thư",
+  contact: "Hộp thư",
   profile: "Thông tin cá nhân",
   users: "Tài khoản",
   security: "An ninh & Nhật ký",
+  "security-lab": "Security Lab",
 };
 const roles = {
   admin: "Quản trị viên",
@@ -67,12 +71,7 @@ function Shell() {
     { key: "classes", icon: <TeamOutlined />, label: labels.classes },
     { key: "equipment", icon: <ExperimentOutlined />, label: "Thiết bị" },
     { key: "loans", icon: <SwapOutlined />, label: "Mượn & trả" },
-    { key: "messages", icon: <LockOutlined />, label: "Nhắn tin bảo mật" },
-    {
-      key: "contact",
-      icon: <CustomerServiceOutlined />,
-      label: "Liên hệ & Hỗ trợ",
-    },
+    { key: "contact", icon: <MessageOutlined />, label: "Hộp thư" },
     { key: "profile", icon: <UserOutlined />, label: "Thông tin cá nhân" },
     ...(user.role === "admin"
       ? [
@@ -81,6 +80,11 @@ function Shell() {
             key: "security",
             icon: <SafetyCertificateOutlined />,
             label: "An ninh & Nhật ký",
+          },
+          {
+            key: "security-lab",
+            icon: <SecurityScanOutlined />,
+            label: labels["security-lab"],
           },
         ]
       : []),
@@ -105,7 +109,7 @@ function Shell() {
         <Menu
           mode="inline"
           theme="dark"
-          selectedKeys={[key]}
+          selectedKeys={[key === "messages" ? "contact" : key]}
           items={items}
           onClick={(e) => navigate(`/${e.key}`)}
         />
@@ -136,6 +140,16 @@ function Shell() {
           />
         </Layout.Header>
         <Layout.Content className="main-content">
+          {(key === "messages" || key === "contact") && (
+            <nav className="inbox-tabs" aria-label="Hộp thư">
+              <NavLink to="/contact">
+                <CustomerServiceOutlined /> Hỗ trợ phòng Lab
+              </NavLink>
+              <NavLink to="/messages">
+                <MessageOutlined /> Tin nhắn riêng · E2EE
+              </NavLink>
+            </nav>
+          )}
           <Suspense
             fallback={
               <div className="page-loading">
@@ -177,6 +191,16 @@ function Shell() {
                   )
                 }
               />
+              <Route
+                path="/security-lab"
+                element={
+                  user.role === "admin" ? (
+                    <SecurityLab />
+                  ) : (
+                    <Navigate to="/dashboard" replace />
+                  )
+                }
+              />
               <Route path="*" element={<Navigate to="/dashboard" replace />} />
             </Routes>
           </Suspense>
@@ -186,7 +210,11 @@ function Shell() {
           </footer>
         </Layout.Content>
       </Layout>
-      <Suspense fallback={null}>{key !== "lab" && <ChatAssistant />}</Suspense>
+      <Suspense fallback={null}>
+        {!["lab", "security-lab", "contact", "messages"].includes(key) && (
+          <ChatAssistant />
+        )}
+      </Suspense>
     </Layout>
   );
 }

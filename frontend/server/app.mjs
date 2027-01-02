@@ -100,13 +100,20 @@ function createSlidingWindowLimiter({ windowMs, maxRequests }) {
 
     const recent = (buckets.get(key) || []).filter((ts) => ts > now - windowMs);
     if (recent.length >= maxRequests) {
-      const retryAfterSeconds = Math.max(1, Math.ceil((recent[0] + windowMs - now) / 1000));
+      const retryAfterSeconds = Math.max(
+        1,
+        Math.ceil((recent[0] + windowMs - now) / 1000),
+      );
       buckets.set(key, recent);
       return { allowed: false, remaining: 0, retryAfterSeconds };
     }
     recent.push(now);
     buckets.set(key, recent);
-    return { allowed: true, remaining: Math.max(0, maxRequests - recent.length), retryAfterSeconds: 0 };
+    return {
+      allowed: true,
+      remaining: Math.max(0, maxRequests - recent.length),
+      retryAfterSeconds: 0,
+    };
   };
 }
 
@@ -130,24 +137,63 @@ function createSlidingWindowLimiter({ windowMs, maxRequests }) {
  */
 export function createApp(options = {}) {
   const distDir = path.resolve(options.distDir || DEFAULT_DIST_DIR);
-  const apiTarget = (options.apiTarget || process.env.API_TARGET || DEFAULT_API_TARGET).replace(
-    /\/+$/,
-    "",
-  );
+  const apiTarget = (
+    options.apiTarget ||
+    process.env.API_TARGET ||
+    DEFAULT_API_TARGET
+  ).replace(/\/+$/, "");
   const maxBodyBytes = options.maxBodyBytes ?? DEFAULT_MAX_BODY_BYTES;
   const e2eeMediaMaxBodyBytes =
     options.e2eeMediaMaxBodyBytes ?? DEFAULT_E2EE_MEDIA_MAX_BODY_BYTES;
   const proxyTimeoutMs = options.proxyTimeoutMs ?? DEFAULT_PROXY_TIMEOUT_MS;
   const healthTimeoutMs = options.healthTimeoutMs ?? DEFAULT_HEALTH_TIMEOUT_MS;
-  const enableLogging = options.enableLogging ?? process.env.NODE_ENV !== "test";
+  const enableLogging =
+    options.enableLogging ?? process.env.NODE_ENV !== "test";
   const rateLimitEnabled = options.rateLimit?.enabled ?? true;
   const rateWindowMs = options.rateLimit?.windowMs ?? 60_000;
   const authRateMax = options.rateLimit?.authMax ?? 25;
   const apiRateMax = options.rateLimit?.apiMax ?? 300;
-  const authLimiter = createSlidingWindowLimiter({ windowMs: rateWindowMs, maxRequests: authRateMax });
-  const apiLimiter = createSlidingWindowLimiter({ windowMs: rateWindowMs, maxRequests: apiRateMax });
+  const authLimiter = createSlidingWindowLimiter({
+    windowMs: rateWindowMs,
+    maxRequests: authRateMax,
+  });
+  const apiLimiter = createSlidingWindowLimiter({
+    windowMs: rateWindowMs,
+    maxRequests: apiRateMax,
+  });
 
   const startedAt = Date.now();
+  // One ring per process. No IPs, routes or credentials are retained here.
+  const minuteCounters = Array.from({ length: 12 }, () => ({
+    minute: -1,
+    requests: 0,
+    limited: 0,
+  }));
+  function minuteBucket(minute) {
+    const entry = minuteCounters[minute % minuteCounters.length];
+    if (entry.minute !== minute)
+      Object.assign(entry, { minute, requests: 0, limited: 0 });
+    return entry;
+  }
+  function traffic() {
+    const now = Math.floor(Date.now() / 60000);
+    return JSON.stringify({
+      enabled: rateLimitEnabled,
+      windowMs: rateWindowMs,
+      auth: authRateMax,
+      api: apiRateMax,
+      startedAt,
+      minutes: Array.from({ length: 12 }, (_, i) => {
+        const minute = now - 11 + i;
+        const entry = minuteCounters[minute % 12];
+        return [
+          minute,
+          entry.minute === minute ? entry.requests : 0,
+          entry.minute === minute ? entry.limited : 0,
+        ];
+      }),
+    });
+  }
   const indexHtmlPath = path.join(distDir, "index.html");
 
   const app = express();
@@ -166,7 +212,10 @@ export function createApp(options = {}) {
       .trim()
       .toLowerCase();
     if (req.secure || forwardedProto === "https") {
-      res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+      res.setHeader(
+        "Strict-Transport-Security",
+        "max-age=31536000; includeSubDomains",
+      );
     }
     next();
   });
@@ -178,7 +227,9 @@ export function createApp(options = {}) {
       res.on("finish", () => {
         const durationMs = Number(process.hrtime.bigint() - start) / 1e6;
         const pathOnly = req.originalUrl.split("?")[0];
-        console.log(`${req.method} ${pathOnly} ${res.statusCode} ${durationMs.toFixed(1)}ms`);
+        console.log(
+          `${req.method} ${pathOnly} ${res.statusCode} ${durationMs.toFixed(1)}ms`,
+        );
       });
       next();
     });
@@ -240,18 +291,25 @@ export function createApp(options = {}) {
     // Set X-Real-IP on req.headers BEFORE http-proxy runs so Expect: 100-continue clients still forward IP
     req.headers["x-real-ip"] = clientIp;
 
+    const counts = minuteBucket(Math.floor(Date.now() / 60000));
+    counts.requests++;
     if (rateLimitEnabled) {
       const fullPath = req.originalUrl.split("?")[0];
-      const isAuthSensitive = req.method === "POST" && AUTH_RATE_LIMIT_PATHS.has(fullPath);
+      const isAuthSensitive =
+        req.method === "POST" && AUTH_RATE_LIMIT_PATHS.has(fullPath);
       const limitMax = isAuthSensitive ? authRateMax : apiRateMax;
-      const result = isAuthSensitive ? authLimiter(clientIp) : apiLimiter(clientIp);
+      const result = isAuthSensitive
+        ? authLimiter(clientIp)
+        : apiLimiter(clientIp);
       res.setHeader("X-RateLimit-Limit", String(limitMax));
       res.setHeader("X-RateLimit-Remaining", String(result.remaining));
       if (!result.allowed) {
+        counts.limited++;
         res.setHeader("Retry-After", String(result.retryAfterSeconds));
         res.status(429).json({
           code: "RATE_LIMIT",
-          message: "Quá nhiều yêu cầu từ địa chỉ của bạn, vui lòng thử lại sau.",
+          message:
+            "Quá nhiều yêu cầu từ địa chỉ của bạn, vui lòng thử lại sau.",
           detail: "Quá nhiều yêu cầu từ địa chỉ của bạn, vui lòng thử lại sau.",
         });
         return;
@@ -260,7 +318,9 @@ export function createApp(options = {}) {
 
     const rawLength = req.headers["content-length"];
     if (rawLength !== undefined) {
-      const length = Number(Array.isArray(rawLength) ? rawLength[0] : rawLength);
+      const length = Number(
+        Array.isArray(rawLength) ? rawLength[0] : rawLength,
+      );
       const pathOnly = req.originalUrl.split("?")[0];
       const effectiveLimit =
         req.method === "POST" && pathOnly === "/api/v1/e2ee/media"
@@ -281,7 +341,8 @@ export function createApp(options = {}) {
   app.use(
     createProxyMiddleware({
       target: apiTarget,
-      pathFilter: (pathname) => pathname === "/api" || pathname.startsWith("/api/"),
+      pathFilter: (pathname) =>
+        pathname === "/api" || pathname.startsWith("/api/"),
       changeOrigin: false,
       xfwd: true,
       proxyTimeout: proxyTimeoutMs,
@@ -296,6 +357,18 @@ export function createApp(options = {}) {
         },
       },
       on: {
+        proxyRes(upstream, req) {
+          delete upstream.headers["x-epu-traffic"];
+          // Share aggregate counters only after FastAPI's Admin dependency succeeds.
+          if (
+            req.method === "GET" &&
+            req.originalUrl.split("?")[0] === "/api/v1/security/overview" &&
+            upstream.statusCode === 200
+          ) {
+            upstream.headers["cache-control"] = "no-store";
+            upstream.headers["x-epu-traffic"] = traffic();
+          }
+        },
         proxyReq(proxyReq, req) {
           proxyReq.setHeader("X-Real-IP", extractClientIp(req));
         },
@@ -361,7 +434,9 @@ export function createApp(options = {}) {
 
   // Final JSON 404 fallback for unmatched non-GET methods
   app.use((_req, res) => {
-    res.status(404).json({ detail: "Không tìm thấy tài nguyên.", code: "NOT_FOUND" });
+    res
+      .status(404)
+      .json({ detail: "Không tìm thấy tài nguyên.", code: "NOT_FOUND" });
   });
 
   return app;

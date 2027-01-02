@@ -1,0 +1,131 @@
+.sec-activity {
+  display: grid;
+  grid-template-columns: minmax(290px, 0.8fr) minmax(320px, 1.2fr);
+  background: #103d38;
+  color: #fff;
+  border-radius: 18px;
+  padding: 22px 26px;
+  margin: 0 0 16px;
+  gap: 30px;
+}
+.sec-metrics {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px 20px;
+}
+.sec-metrics div {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.sec-metrics b {
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 1.1;
+}
+.sec-activity span,
+.sec-activity small {
+  color: #c6dfd9;
+  font-size: 12px;
+}
+.sec-chart {
+  min-width: 0;
+}
+.sec-chart > div:first-child,
+.sec-head,
+.sec-proof {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.sec-head {
+  margin-bottom: 14px;
+}
+.sec-head h2 {
+  margin: 0;
+  font-size: 19px;
+}
+.sec-proof code,
+.sec-detail {
+  overflow-wrap: anywhere;
+}
+.sec-proof summary {
+  cursor: pointer;
+}
+.sec-detail {
+  display: flex;
+  gap: 12px 22px;
+  flex-wrap: wrap;
+}
+.sec-bars {
+  display: flex;
+  gap: clamp(4px, 1vw, 15px);
+  height: 81px;
+  border-bottom: 1px solid #63857e;
+  margin: 8px 0 28px;
+  align-items: flex-end;
+  background: linear-gradient(#ffffff13 1px, transparent 1px) 0 0 / 100% 40px;
+}
+.sec-bars > div {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  position: relative;
+}
+.sec-bars small {
+  position: absolute;
+  bottom: -20px;
+  font-size: 11px;
+}
+.sec-stack {
+  width: 100%;
+  background: #76dbbc;
+  border-radius: 4px 4px 0 0;
+  overflow: hidden;
+}
+.sec-stack i {
+  background: #ffba68;
+  display: block;
+}
+.sec-legend {
+  display: flex;
+  gap: 15px;
+  flex-wrap: wrap;
+}
+.sec-legend span::before {
+  content: "";
+  border-radius: 2px;
+  width: 9px;
+  height: 9px;
+  display: inline-block;
+  margin-right: 6px;
+  background: #76dbbc;
+}
+.sec-legend span + span::before {
+  background: #ffba68;
+}
+@media (max-width: 1060px) {
+  .sec-activity {
+    grid-template-columns: 1fr;
+    gap: 18px;
+    padding: 16px;
+  }
+}
+@media (max-width: 600px) {
+  .sec-log .ant-card-body {
+    padding: 12px;
+  }
+  .sec-bars small {
+    font-size: 9px;
+  }
+  .sec-head .ant-segmented-item-label {
+    padding: 0 5px;
+  }
+  .sec-bars > div:nth-child(4n + 3) small {
+    display: none;
+  }
+}

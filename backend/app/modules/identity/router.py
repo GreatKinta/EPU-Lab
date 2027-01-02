@@ -237,7 +237,7 @@ def login(body: LoginInput, request: Request, response: Response, db: Db):
             "mfa_token": issue_mfa_token(user),
         }
 
-    _, raw_refresh = _create_refresh_session(db, user, request)
+    issued_session, raw_refresh = _create_refresh_session(db, user, request)
     set_auth_cookies(response, request, raw_refresh)
     record(
         db,
@@ -250,7 +250,7 @@ def login(body: LoginInput, request: Request, response: Response, db: Db):
         severity="INFO",
     )
     return {
-        "access_token": issue_token(user),
+        "access_token": issue_token(user, issued_session.family_id),
         "token_type": "bearer",
         "user": UserOut.model_validate(user),
     }
@@ -328,7 +328,7 @@ def login_2fa(body: TwoFactorLoginInput, request: Request, response: Response, d
 
     user.failed_login_attempts = 0
     user.locked_until = None
-    _, raw_refresh = _create_refresh_session(db, user, request)
+    issued_session, raw_refresh = _create_refresh_session(db, user, request)
     set_auth_cookies(response, request, raw_refresh)
     if used_backup:
         record(
@@ -352,7 +352,7 @@ def login_2fa(body: TwoFactorLoginInput, request: Request, response: Response, d
         severity="INFO",
     )
     return {
-        "access_token": issue_token(user),
+        "access_token": issue_token(user, issued_session.family_id),
         "token_type": "bearer",
         "user": UserOut.model_validate(user),
     }
@@ -375,7 +375,7 @@ def register(body: RegisterInput, request: Request, response: Response, db: Db):
     )
     db.add(user)
     db.flush()
-    _, raw_refresh = _create_refresh_session(db, user, request)
+    issued_session, raw_refresh = _create_refresh_session(db, user, request)
     set_auth_cookies(response, request, raw_refresh)
     record(
         db,
@@ -388,7 +388,7 @@ def register(body: RegisterInput, request: Request, response: Response, db: Db):
         severity="INFO",
     )
     return {
-        "access_token": issue_token(user),
+        "access_token": issue_token(user, issued_session.family_id),
         "token_type": "bearer",
         "user": UserOut.model_validate(user),
     }
@@ -408,13 +408,25 @@ def refresh_session(request: Request, response: Response, db: Db):
     if not session:
         resp = JSONResponse(
             status_code=401,
-            content={"code": "UNAUTHENTICATED", "message": "Phiên đăng nhập không hợp lệ", "details": None},
+            content={
+                "code": "UNAUTHENTICATED",
+                "message": "Phiên đăng nhập không hợp lệ",
+                "details": None,
+            },
         )
         clear_auth_cookies(resp, request)
         return resp
 
     user = db.get(User, session.user_id, with_for_update=True)
     now = utcnow()
+
+    # An explicitly closed device should not invalidate the user's other devices.
+    if session.revoked_at is not None and session.replaced_by_id is None:
+        response_expired = JSONResponse(
+            status_code=401, content={"code": "SESSION_REVOKED", "message": "Phiên đã bị thu hồi"}
+        )
+        clear_auth_cookies(response_expired, request)
+        return response_expired
 
     # Refresh Token Reuse Detection: an already-rotated/revoked token was replayed!
     if session.revoked_at is not None:
@@ -485,12 +497,14 @@ def refresh_session(request: Request, response: Response, db: Db):
         clear_auth_cookies(resp, request)
         return resp
 
-    next_session, next_raw = _create_refresh_session(db, user, request, family_id=session.family_id)
+    issued_session, next_raw = _create_refresh_session(
+        db, user, request, family_id=session.family_id
+    )
     session.revoked_at = now
-    session.replaced_by_id = next_session.id
+    session.replaced_by_id = issued_session.id
     set_auth_cookies(response, request, next_raw)
     return {
-        "access_token": issue_token(user),
+        "access_token": issue_token(user, issued_session.family_id),
         "token_type": "bearer",
         "user": UserOut.model_validate(user),
     }
@@ -582,8 +596,17 @@ def revoke_session(session_id: UUID, request: Request, db: Db, current_user: Cur
     )
     if not session:
         raise AppError(404, "NOT_FOUND", "Không tìm thấy phiên đăng nhập")
-    if session.revoked_at is None:
-        session.revoked_at = utcnow()
+    # The list may still reference an earlier refresh row for the same device.
+    changed = db.execute(
+        update(RefreshSession)
+        .where(
+            RefreshSession.user_id == current_user.id,
+            RefreshSession.family_id == session.family_id,
+            RefreshSession.revoked_at.is_(None),
+        )
+        .values(revoked_at=utcnow())
+    )
+    if changed.rowcount:
         record(
             db,
             current_user,
@@ -661,7 +684,7 @@ def change_password(
     user.password_hash = password_hash.hash(body.new_password)
     user.token_version = int(user.token_version or 1) + 1
     _revoke_user_sessions(db, user.id)
-    _, raw_refresh = _create_refresh_session(db, user, request)
+    issued_session, raw_refresh = _create_refresh_session(db, user, request)
     set_auth_cookies(response, request, raw_refresh)
     db.flush()
     record(
@@ -676,7 +699,7 @@ def change_password(
     )
     return {
         "status": "ok",
-        "access_token": issue_token(user),
+        "access_token": issue_token(user, issued_session.family_id),
         "token_type": "bearer",
     }
 
@@ -767,7 +790,7 @@ def disable_2fa(
     user.totp_backup_hashes = None
     user.token_version = int(user.token_version or 1) + 1
     _revoke_user_sessions(db, user.id)
-    _, raw_refresh = _create_refresh_session(db, user, request)
+    issued_session, raw_refresh = _create_refresh_session(db, user, request)
     set_auth_cookies(response, request, raw_refresh)
     db.flush()
     record(
@@ -783,7 +806,7 @@ def disable_2fa(
     return {
         "status": "ok",
         "totp_enabled": False,
-        "access_token": issue_token(user),
+        "access_token": issue_token(user, issued_session.family_id),
         "token_type": "bearer",
     }
 

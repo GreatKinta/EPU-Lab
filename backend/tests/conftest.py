@@ -9,9 +9,10 @@ from sqlalchemy import text
 
 from app import models  # noqa: F401
 from app.core.db import Base, SessionLocal, engine
-from app.core.security import issue_token, password_hash
+from app.core.security import password_hash
 from app.main import app
 from app.modules.identity.models import User
+from tests.session_helpers import session_headers
 
 
 @pytest.fixture
@@ -62,7 +63,7 @@ def accounts(db):
         user = User(email=f"{role}@example.test", full_name=role, role=role, password_hash=hashed)
         db.add(user)
         db.flush()
-        result[role] = {"Authorization": f"Bearer {issue_token(user)}"}
+        result[role] = session_headers(db, user)
         result[f"{role}_id"] = user.id
     db.commit()
     return result

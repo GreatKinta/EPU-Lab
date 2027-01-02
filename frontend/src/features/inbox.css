@@ -1,0 +1,252 @@
+.tc-top,
+.tc-title,
+.tc-tags,
+.tc-compose,
+.tc-filters {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.tc-top {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin: 0 0 18px;
+}
+.tc-top h1 {
+  margin: 0 0 4px;
+}
+.tc-top p {
+  color: #576e65;
+  margin: 0;
+}
+.tc-layout {
+  height: clamp(490px, 66vh, 820px);
+  display: grid;
+  grid-template-columns: minmax(255px, 31%) minmax(0, 1fr);
+  background: white;
+  border: 1px solid #d9e5de;
+  border-radius: 18px;
+  overflow: hidden;
+}
+.tc-list,
+.tc-chat {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.tc-chat {
+  overflow: auto;
+}
+.tc-list {
+  border-right: 1px solid #dae4dd;
+  padding-bottom: 10px;
+}
+.tc-scroll,
+.tc-stream {
+  overflow: auto;
+  flex: 1;
+}
+.tc-filters {
+  gap: 6px;
+  padding: 12px;
+}
+.tc-filters > .ant-select {
+  flex: 1;
+  min-width: 0;
+}
+.tc-ticket {
+  display: grid;
+  gap: 6px;
+  width: calc(100% - 16px);
+  margin: 0 8px 4px;
+  text-align: left;
+  padding: 14px;
+  border: none;
+  border-radius: 10px;
+  background: white;
+  color: #13362e;
+}
+.tc-ticket b,
+.tc-ticket span,
+.tc-ticket small {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.tc-ticket small,
+.tc-ticket > span,
+.tc-chat small,
+.tc-message time {
+  font-size: 12px;
+  color: #546b63;
+}
+.tc-ticket:hover {
+  background: #f4f8f4;
+}
+.tc-ticket[aria-pressed="true"] {
+  background: #e3f2e9;
+  box-shadow: inset 3px 0 #28654e;
+}
+.tc-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 20px;
+  text-align: center;
+  color: #355949;
+}
+.tc-empty p {
+  margin: 0;
+}
+.tc-info,
+.tc-head {
+  padding: 16px 20px;
+  overflow-wrap: anywhere;
+}
+.tc-info summary,
+.tc-head summary {
+  color: #28654e;
+  cursor: pointer;
+  font-size: 13px;
+  margin-bottom: 6px;
+}
+.tc-title b {
+  display: block;
+  font-size: 17px;
+  line-height: 1.35;
+}
+.tc-tags {
+  flex-wrap: wrap;
+  margin-top: 9px;
+  gap: 6px;
+}
+.tc-head details {
+  margin-top: 7px;
+}
+.tc-notice {
+  background: #f2f6eb;
+  color: #466050;
+  text-align: center;
+  padding: 10px;
+  font-size: 12px;
+}
+.tc-stream {
+  background: #f6f8f7;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px;
+  min-height: 155px;
+}
+.tc-stream > * {
+  flex-shrink: 0;
+}
+.tc-message {
+  align-self: flex-start;
+  max-width: 82%;
+  overflow-wrap: anywhere;
+}
+.tc-message.mine {
+  align-self: flex-end;
+  text-align: right;
+}
+.tc-message div {
+  background: white;
+  font-size: 15px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  text-align: left;
+  border: 1px solid #e1e9e3;
+  margin: 4px 0;
+  padding: 10px 15px;
+  border-radius: 4px 16px 16px 16px;
+}
+.tc-message.mine div {
+  background: #205a49;
+  border-color: #205a49;
+  color: white;
+  border-radius: 16px 4px 16px 16px;
+}
+.tc-compose {
+  padding: 14px;
+  border-top: 1px solid #e5ece5;
+}
+.tc-compose .ant-input {
+  min-width: 0;
+  flex: 1;
+}
+@media (max-width: 900px) {
+  .tc-layout {
+    display: flex;
+    flex-direction: column;
+    height: clamp(550px, 73vh, 820px);
+  }
+  .tc-chat,
+  .tc-list {
+    flex: 1;
+  }
+  .tc-selected .tc-list,
+  .tc-layout:not(.tc-selected) .tc-empty {
+    display: none;
+  }
+  .tc-compose,
+  .tc-stream,
+  .tc-head {
+    padding: 10px;
+  }
+  .tc-title b {
+    font-size: 14px;
+  }
+  .tc-tags {
+    gap: 4px;
+  }
+  .tc-message {
+    max-width: 92%;
+  }
+  .tc-top h1 {
+    font-size: 25px;
+  }
+  .tc-chat .tc-title > div {
+    min-width: 0;
+  }
+  .tc-compose button {
+    padding: 5px 9px;
+  }
+}
+
+.tc-tags .ant-tag,
+.tc-ticket .ant-tag {
+  color: #135543;
+  background: #e4f4ea;
+  border: 1px solid #c7ded2;
+}
+.tc-head .ant-tag-gold,
+.tc-ticket .ant-tag-gold {
+  color: #755014;
+  background: #fff5dc;
+}
+@media (max-width: 900px) {
+  .tc-top.has-chat {
+    display: none;
+  }
+  .tc-layout.tc-selected {
+    height: clamp(490px, calc(100dvh - 204px), 820px);
+  }
+  .tc-chat .tc-tags small {
+    font-size: 11px;
+  }
+  .tc-chat .tc-compose button {
+    min-width: 40px;
+  }
+  .tc-message div {
+    padding: 8px 10px;
+    font-size: 14px;
+  }
+  .tc-stream {
+    gap: 9px;
+  }
+}

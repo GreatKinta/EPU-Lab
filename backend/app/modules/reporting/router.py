@@ -1,12 +1,18 @@
 from datetime import timedelta
+from typing import Literal
+from uuid import UUID
 
 from fastapi import APIRouter, Query
-from sqlalchemy import func, or_, select
+from pydantic import BaseModel
+from sqlalchemy import String, func, or_, select
 
+from app.core.config import get_settings
 from app.core.db import utcnow
+from app.core.errors import AppError
 from app.core.security import Admin, CurrentUser, Db
+from app.lab import Record
 from app.modules.audit.models import AuditLog
-from app.modules.audit.service import verify_audit_chain
+from app.modules.audit.service import record, verify_audit_chain
 from app.modules.borrowing.models import Loan, LoanItem
 from app.modules.borrowing.service import scoped
 from app.modules.e2ee.models import E2eeMessage, E2eeUserKey
@@ -65,8 +71,15 @@ def audit(
     db: Db, user: CurrentUser, page: int = Query(1, ge=1), page_size: int = Query(15, ge=1, le=100)
 ):
     query = select(AuditLog)
-    if getattr(user, "active_role", user.role) not in ("admin", "staff"):
-        query = query.where(AuditLog.actor_user_id == user.id)
+    role = getattr(user, "active_role", user.role)
+    if role != "admin":
+        query = query.where(AuditLog.entity_type != "incident")
+        if role == "staff":
+            query = query.where(
+                or_(AuditLog.entity_type != "lab", AuditLog.actor_user_id == user.id)
+            )
+        else:
+            query = query.where(AuditLog.actor_user_id == user.id)
     return {
         "items": [
             {
@@ -122,7 +135,10 @@ def security_overview(db: Db, admin: Admin):
         db.scalar(
             select(func.count())
             .select_from(AuditLog)
-            .where(AuditLog.created_at >= since_24h, AuditLog.action == "AccessDenied")
+            .where(
+                AuditLog.created_at >= since_24h,
+                AuditLog.action.in_(["AccessDenied", "LabAccessDenied"]),
+            )
         )
         or 0
     )
@@ -148,8 +164,47 @@ def security_overview(db: Db, admin: Admin):
         or 0
     )
     chain = verify_audit_chain(db)
+    # Fixed 24-hour window, twelve adjacent 2-hour buckets.
+    bucket = func.floor(func.extract("epoch", now - AuditLog.created_at) / 7200)
+    timeline = [
+        dict(at=(since_24h + timedelta(hours=2 * i)).isoformat(), total=0, alert=0, lab=0)
+        for i in range(12)
+    ]
+    for offset, total, alert, lab in db.execute(
+        select(
+            bucket,
+            func.count(),
+            func.count().filter(AuditLog.severity.in_(["WARNING", "CRITICAL"])),
+            func.count().filter(AuditLog.entity_type == "lab"),
+        )
+        .where(AuditLog.created_at > since_24h, AuditLog.created_at <= now)
+        .group_by(bucket)
+    ):
+        timeline[11 - int(offset)].update(total=total, alert=alert, lab=lab)
+    live = db.scalar(
+        select(func.count())
+        .select_from(Record)
+        .where(
+            Record.kind == "run",
+            Record.data["stopped"].as_boolean().is_(False),
+            Record.data["at"].astext > (now - timedelta(seconds=6)).isoformat(),
+        )
+    )
+    lab_denials = db.scalar(
+        select(func.count())
+        .select_from(AuditLog)
+        .where(AuditLog.action == "LabAccessDenied", AuditLog.created_at >= since_24h)
+    )
 
     return {
+        "checked_at": utcnow(),
+        "login_policy": {
+            "attempts": get_settings().max_failed_login_attempts,
+            "minutes": get_settings().account_lockout_minutes,
+        },
+        "timeline": timeline,
+        "live_runs": live,
+        "lab_denials": lab_denials,
         "failed_logins_24h": failed_logins_24h,
         "critical_alerts_24h": critical_alerts_24h,
         "access_denied_24h": access_denied_24h,
@@ -180,6 +235,7 @@ def security_audit(
     page: int = Query(1, ge=1),
     page_size: int = Query(15, ge=1, le=100),
     severity: str | None = Query(None),
+    scope: Literal["lab", "alerts", "all"] = "all",
     action: str | None = Query(None),
     q: str | None = Query(None, max_length=120),
 ):
@@ -193,6 +249,10 @@ def security_audit(
     )
 
     filters = []
+    if scope == "lab":
+        filters.append(AuditLog.entity_type == "lab")
+    elif scope == "alerts":
+        filters.append(AuditLog.severity.in_(["WARNING", "CRITICAL"]))
     if severity and severity.upper() in ("INFO", "WARNING", "CRITICAL"):
         filters.append(AuditLog.severity == severity.upper())
     if action and action.strip():
@@ -202,6 +262,7 @@ def security_audit(
         pattern = f"%{escaped}%"
         filters.append(
             or_(
+                AuditLog.entity_id.cast(String).ilike(pattern, escape="\\"),
                 AuditLog.action.ilike(pattern, escape="\\"),
                 AuditLog.ip_address.ilike(pattern, escape="\\"),
                 AuditLog.entity_type.ilike(pattern, escape="\\"),
@@ -220,11 +281,26 @@ def security_audit(
         .limit(page_size)
     ).all()
     total = db.scalar(count_stmt) or 0
+    updates = {}
+    alert_ids = [row[0].id for row in rows if row[0].severity in ("WARNING", "CRITICAL")]
+    if alert_ids:
+        stmt = (
+            select(AuditLog, User.full_name)
+            .outerjoin(User, User.id == AuditLog.actor_user_id)
+            .where(AuditLog.entity_type == "incident", AuditLog.entity_id.in_(alert_ids))
+            .order_by(AuditLog.chain_seq.desc())
+        )
+        for update, actor in db.execute(stmt):
+            updates.setdefault(
+                update.entity_id,
+                dict(status=update.after_json["status"], by=actor, at=update.created_at),
+            )
 
     return {
         "items": [
             {
                 "id": str(log.id),
+                "incident": updates.get(log.id),
                 "actor_email": email,
                 "actor_name": full_name,
                 "entity_type": log.entity_type,
@@ -251,3 +327,33 @@ def security_audit(
 @router.get("/security/audit/verify")
 def verify_security_audit(db: Db, admin: Admin):
     return verify_audit_chain(db)
+
+
+class AlertDecision(BaseModel):
+    status: Literal["investigating", "resolved"]
+
+
+@router.post("/security/alerts/{alert_id}")
+def handle_alert(alert_id: UUID, body: AlertDecision, db: Db, admin: Admin):
+    # Keep the original audit row immutable. Append each transition instead.
+    event = db.scalar(select(AuditLog).where(AuditLog.id == alert_id).with_for_update())
+    if not event or event.severity not in ("WARNING", "CRITICAL"):
+        raise AppError(404, "NOT_FOUND", "Không tìm thấy cảnh báo")
+    last = db.scalar(
+        select(AuditLog)
+        .where(AuditLog.entity_type == "incident", AuditLog.entity_id == alert_id)
+        .order_by(AuditLog.chain_seq.desc())
+        .limit(1)
+    )
+    expected = "resolved" if last else "investigating"
+    if body.status != expected or (last and last.after_json["status"] == "resolved"):
+        raise AppError(409, "STATUS_CHANGED", "Trạng thái đã thay đổi, hãy làm mới")
+    record(
+        db,
+        admin,
+        "incident",
+        alert_id,
+        "AlertResolved" if last else "AlertAssigned",
+        after={"status": body.status, "event_seq": event.chain_seq},
+    )
+    return {"status": body.status}

@@ -105,6 +105,126 @@ function validate(p: Project) {
     })),
   };
 }
+type Recipient = {
+  id: string;
+  email: string;
+  until: number | null;
+  active: boolean;
+};
+function ShareDialog({
+  project,
+  close,
+  refresh,
+}: {
+  project: Row;
+  close: () => void;
+  refresh: () => void;
+}) {
+  const { message } = App.useApp();
+  const [email, setEmail] = useState("");
+  const [hours, setHours] = useState(24);
+  const [sending, setSending] = useState(false);
+  const list = useQuery<Recipient[]>({
+    queryKey: ["lab-shares", project.id],
+    queryFn: () => post("recipients", { id: project.id }),
+    refetchInterval: 30000,
+  });
+  async function change(recipient?: string) {
+    if (sending) return;
+    setSending(true);
+    try {
+      await post(
+        "share",
+        recipient
+          ? { id: project.id, recipient, grant: false }
+          : { id: project.id, grant: true, email: email.trim(), hours },
+      );
+      setEmail("");
+      message.success(
+        recipient ? "Đã thu hồi chia sẻ" : "Đã cập nhật quyền truy cập",
+      );
+      await list.refetch();
+      refresh();
+    } catch (err) {
+      message.error((err as Error).message);
+    } finally {
+      setSending(false);
+    }
+  }
+  return (
+    <Modal
+      open
+      title="Chia sẻ dự án"
+      onCancel={close}
+      footer={null}
+      width={570}
+    >
+      <h3>{project.data.content.title}</h3>
+      <p>
+        Người nhận được xem và nhân bản mạch. Chỉ bạn được sửa bản gốc và điều
+        khiển phiên của bạn. Thu hồi sẽ chặn lần mở tiếp theo, các bản sao đã
+        tạo vẫn được giữ.
+      </p>
+      <form
+        className="share-form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void change();
+        }}
+      >
+        <Input
+          aria-label="Email người nhận"
+          required
+          type="email"
+          placeholder="Email người nhận"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          maxLength={254}
+        />
+        <Select
+          aria-label="Thời hạn chia sẻ"
+          value={hours}
+          onChange={setHours}
+          options={[
+            { value: 1, label: "1 giờ" },
+            { value: 24, label: "24 giờ" },
+            { value: 168, label: "7 ngày" },
+            { value: 0, label: "Vô thời hạn" },
+          ]}
+        />
+        <Button htmlType="submit" type="primary" loading={sending}>
+          Chia sẻ
+        </Button>
+      </form>
+      <h4>Người nhận</h4>
+      {list.isError ? (
+        <p role="alert">Không tải được danh sách người nhận.</p>
+      ) : list.isLoading ? (
+        "Đang tải…"
+      ) : !list.data?.length ? (
+        "Chưa chia sẻ với ai."
+      ) : (
+        list.data.map((r) => (
+          <div key={r.id} className="share-recipient">
+            <div>
+              <b>{r.email}</b>
+              <br />
+              {!r.active
+                ? "Đã hết hạn"
+                : r.until
+                  ? "Hết hạn " + stamp(new Date(r.until * 1000).toISOString())
+                  : "Vô thời hạn"}
+            </div>
+            <Button danger disabled={sending} onClick={() => void change(r.id)}>
+              Thu hồi
+            </Button>
+          </div>
+        ))
+      )}
+    </Modal>
+  );
+}
+
 export default function Studio({ page }: { page: string }) {
   const { user } = useAuth(),
     nav = useNavigate(),
@@ -151,6 +271,7 @@ export default function Studio({ page }: { page: string }) {
     [row, setRow] = useState<Row>(),
     [task, setTask] = useState(""),
     [dark, theme] = useState(localStorage.iotDark === "true");
+  const [shared, sharing] = useState<Row>();
   const [versions, history] = useState<Row[]>([]),
     [email, address] = useState(""),
     [rights, access] = useState<string[]>([]),
@@ -193,6 +314,7 @@ export default function Studio({ page }: { page: string }) {
   });
   const ws = useQuery({
     queryKey: ["workspace", user?.id, role],
+    refetchInterval: page === "projects" ? 30000 : false,
     queryFn: () => api<Workspace>("/lab/workspace"),
   });
   const lessons = ls.data || [],
@@ -656,6 +778,13 @@ export default function Studio({ page }: { page: string }) {
     return (
       <section className="iot">
         <h1>Dự án của tôi</h1>
+        {shared && (
+          <ShareDialog
+            project={shared}
+            close={() => sharing(undefined)}
+            refresh={() => void ws.refetch()}
+          />
+        )}
         <Button onClick={() => nav("/lab")}>Phòng Lab IoT</Button>
         {sessions.data
           ?.filter((s) => s.at && Date.now() - Date.parse(s.at) < 6000)
@@ -724,29 +853,35 @@ export default function Studio({ page }: { page: string }) {
                   >
                     Lịch sử
                   </Button>
-                  {[true, false].map((grant) => (
-                    <Button
-                      key={String(grant)}
-                      onClick={async () => {
-                        const email = await ask("Email người nhận");
-                        if (email)
-                          void mutate("share", { id: r.id, email, grant });
-                      }}
-                    >
-                      {grant ? "Chia sẻ" : "Thu hồi"}
-                    </Button>
-                  ))}
+                  <Button onClick={() => sharing(r)}>Chia sẻ & thu hồi</Button>
                 </>
+              )}
+              {r.owner !== user?.id && (
+                <span>
+                  Được chia sẻ ·{" "}
+                  {r.data.until
+                    ? "Hết hạn " +
+                      stamp(new Date(r.data.until * 1000).toISOString())
+                    : "Vô thời hạn"}
+                </span>
               )}
               <Button
                 onClick={() =>
-                  open({
-                    ...r.data.content,
-                    title: r.data.content.title + " · Bản sao",
+                  void attempt(async () => {
+                    const content =
+                      r.owner === user?.id
+                        ? r.data.content
+                        : await post("open_shared", { id: r.id }).catch(
+                            (error) => {
+                              void ws.refetch();
+                              throw error;
+                            },
+                          );
+                    open({ ...content, title: content.title + " · Bản sao" });
                   })
                 }
               >
-                Nhân bản
+                {r.owner === user?.id ? "Nhân bản" : "Mở bản sao"}
               </Button>
             </div>
             {versions

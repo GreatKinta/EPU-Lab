@@ -4,6 +4,8 @@ Tài liệu kỹ thuật phục vụ môn **Phát triển phần mềm web an to
 
 ---
 
+Xem [kịch bản nghiệm thu và kết quả kiểm thử](NGHIEM_THU_WEB_AN_TOAN.md) cho phiên bản tích hợp bảo mật IoT. Bảng dưới dùng OWASP Top 10 phiên bản 2021 để phân loại rủi ro, chưa phải chứng nhận tuân thủ. Cấu hình biên HTTPS chỉ áp dụng khi triển khai qua đường hầm đã cấu hình. Bản demo chạy trên HTTP tại địa chỉ loopback.
+
 ## 1. Kiến trúc Phòng thủ Nhiều lớp (Defense in Depth)
 
 Hệ thống tách biệt rõ 4 vùng tin cậy (Trust Boundaries):
@@ -13,7 +15,7 @@ Hệ thống tách biệt rõ 4 vùng tin cậy (Trust Boundaries):
    - Áp đặt HTTP Security Headers: `Content-Security-Policy` (CSP), `Strict-Transport-Security` (HSTS trên HTTPS), `Permissions-Policy` (`camera=(self)`), `X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`.
    - Rate Limiter cửa sổ trượt chống flood ngay tại biên BFF (`429` + `Retry-After`) và chặn payload upload > 6 MiB (`413`).
 3. **Tầng Backend FastAPI REST API (`backend/app/`)**:
-   - Xác thực đa lớp: Argon2id, JWT (`HS256` + `jti` + `tv` thu hồi tức thì), Refresh Token Rotation lưu trong cookie `HttpOnly; SameSite=Lax`, chống CSRF (Double-Submit Cookie + kiểm tra `Origin`), 2FA TOTP (RFC 6238, bí mật mã hóa Encrypt-then-MAC trong DB + 8 mã dự phòng), Account Lockout lưu PostgreSQL, chính sách mật khẩu NIST SP 800-63B.
+   - Xác thực đa lớp: Argon2id, JWT (`HS256` + `jti` + `tv` + `sid`, kiểm tra phiên còn hiệu lực tại mỗi yêu cầu xác thực), Refresh Token Rotation lưu trong cookie `HttpOnly; SameSite=Lax`, chống CSRF (Double-Submit Cookie + kiểm tra `Origin`), 2FA TOTP (RFC 6238, bí mật mã hóa Encrypt-then-MAC trong DB + 8 mã dự phòng), Account Lockout lưu PostgreSQL, chính sách mật khẩu NIST SP 800-63B.
    - Siết CORS theo whitelist tường minh, ẩn Swagger (`/docs`, `/openapi.json`) ngoài `development`, global error handler ẩn stack trace.
 4. **Tầng Dữ liệu PostgreSQL & Tệp tin riêng tư**:
    - SQLAlchemy ORM parameterized queries, khóa giao dịch `SELECT ... FOR UPDATE`, lưu ảnh ngoài webroot và chỉ phát qua API có xác thực, bảng `audit_logs` gắn chuỗi băm **SHA-256 Tamper-Evident Hash Chain** (cấp số thứ tự bằng PostgreSQL advisory lock).
@@ -37,12 +39,12 @@ Hệ thống tách biệt rõ 4 vùng tin cậy (Trust Boundaries):
 
 | Mã OWASP | Rủi ro cụ thể | Giải pháp trong EPU Lab | Tệp mã nguồn & Kiểm thử |
 |---|---|---|---|
-| **A01** Broken Access Control | IDOR, leo thang quyền, Mass Assignment, Path Traversal, CSRF | RBAC 3 vai trò, lọc theo `user_id`, `extra="forbid"`, `Path(name).name != name`, Double-Submit CSRF + `Origin` check | `backend/app/core/security.py`, `backend/app/infrastructure/files/storage.py`, `test_security_owasp.py` |
+| **A01** Broken Access Control | IDOR, leo thang quyền, Mass Assignment, Path Traversal, CSRF | 3 vai trò tài khoản gốc và quyền bổ sung trong Lab, gồm giảng viên, lọc theo `user_id`, `extra="forbid"`, `Path(name).name != name`, Double-Submit CSRF + `Origin` check | `backend/app/core/security.py`, `backend/app/infrastructure/files/storage.py`, `test_security_owasp.py` |
 | **A02** Cryptographic Failures | Băm mật khẩu yếu, lộ bí mật 2FA, lộ token qua XSS | Argon2id, `JWT_SECRET >= 32` ký tự, mã hóa TOTP bằng Encrypt-then-MAC (HKDF-SHA256), Refresh Token băm SHA-256 trong DB & lưu `HttpOnly` Cookie, Access Token chỉ nằm trên RAM | `backend/app/core/security.py`, `backend/app/core/totp.py`, `frontend/src/lib/api.ts` |
 | **A03** Injection | SQLi, XSS, XXE, Formula Injection, AI Prompt Injection | SQLAlchemy ORM parameterized, CSP chặn inline script, XML cấm DTD/Entity, XLSX ép kiểu chuỗi, 2 lớp AI guardrail | `backend/app/modules/inventory/transfers.py`, `backend/app/modules/ai/tools.py`, `frontend/server/app.mjs` |
 | **A04** Insecure Design | Tranh chấp tồn kho (Race Condition), bỏ qua bước duyệt mượn | `SELECT ... FOR UPDATE`, state machine phiếu mượn, xác nhận thủ công trước khi lưu AI Vision/OCR | `backend/app/modules/borrowing/service.py`, `backend/app/modules/ai/vision.py` |
 | **A05** Security Misconfiguration | Thiếu CSP/HSTS, lộ Swagger, CORS `*`, container root | CSP + HSTS + Permissions-Policy ở BFF; CORS whitelist; ẩn `/docs` khi prod; container chạy `USER node` | `frontend/server/app.mjs`, `backend/app/main.py`, `frontend/Dockerfile` |
-| **A06** Vulnerable Components | Thư viện chứa CVE | Khóa chặt `requirements.lock` & `package-lock.json`, quét định kỳ bằng `scripts/security_scan.ps1` (`bandit`, `pip-audit`, `npm audit`) | `scripts/security_scan.ps1` |
+| **A06** Vulnerable Components | Thư viện chứa CVE | Khóa chặt `requirements.lock` & `package-lock.json`, hỗ trợ quét thủ công bằng `scripts/security_scan.ps1` (`bandit`, `pip-audit`, `npm audit`) | `scripts/security_scan.ps1` |
 | **A07** Auth & Session Failures | Brute-force, token cũ không hết hiệu lực, trộm refresh token, thiếu 2FA | Account Lockout (5 lần/5 phút), NIST Password Policy, `token_version` revocation, Refresh Token Rotation + Reuse Detection, 2FA TOTP + 8 Backup Codes | `backend/app/modules/identity/router.py`, `backend/app/core/password_policy.py`, `frontend/src/features/ProfilePage.tsx` |
 | **A08** Data & Software Integrity | Upload ảnh độc hại, sửa xóa nhật ký kiểm toán | Pillow verify + flatten + re-encode JPEG; **Audit Log SHA-256 Hash Chain** phát hiện sửa đổi tức thì | `backend/app/modules/audit/service.py`, `frontend/src/features/SecurityPage.tsx` |
 | **A09** Logging & Monitoring | Không phát hiện bị tấn công brute-force hoặc truy cập trái phép | Ghi đầy đủ `LoginFailed`, `AccountLocked`, `AccessDenied`, `RefreshTokenReuseDetected` kèm IP/UA + trang Admin **An ninh & Nhật ký (`/security`)** | `backend/app/modules/reporting/router.py`, `frontend/src/features/SecurityPage.tsx` |
@@ -67,7 +69,7 @@ Hệ thống tách biệt rõ 4 vùng tin cậy (Trust Boundaries):
    - Đăng nhập Admin → mở mục **An ninh & Nhật ký (`/security`)** → thấy cảnh báo `CRITICAL: AccountLocked`, bấm **Mở khóa** → sinh viên đăng nhập lại bình thường.
 3. **Demo 2FA TOTP & Khôi phục phiên an toàn**:
    - Vào **Thông tin cá nhân (`/profile`)** → bấm **Thiết lập 2FA ngay** → quét QR bằng Google Authenticator → nhập mã 6 số → nhận 8 mã dự phòng.
-   - Nhấn **F5** tải lại trang → phiên đăng nhập được khôi phục mượt nhờ `HttpOnly` Refresh Cookie + `X-CSRF-Token` (mở DevTools Application → Local Storage hoàn toàn trống!).
+   - Nhấn **F5** tải lại trang → phiên đăng nhập được khôi phục mượt nhờ `HttpOnly` Refresh Cookie + `X-CSRF-Token` (mở DevTools Application → không lưu access token vào Local Storage).
 4. **Demo Toàn vẹn Nhật ký SHA-256**:
-   - Bấm **Kiểm chứng chuỗi băm SHA-256** trên `/security` → hiển thị xanh `Toàn vẹn 100%` kèm mã băm cuối cùng.
+   - Bấm **Kiểm chứng chuỗi băm SHA-256** trên `/security` → xem số bản ghi đã kiểm tra, thời điểm kiểm chứng, số bản ghi cũ ngoài phạm vi và mã băm cuối chuỗi. Kết quả phản ánh các bản ghi được kiểm tra ở thời điểm đó.
    - Có thể chứng minh bằng test `test_a08_a09_audit_sha256_hash_chain_and_tamper_detection`: ngay khi SQL sửa lén 1 dòng `audit_logs`, API lập tức báo đỏ và chỉ chính xác số `seq` & `id` bị sửa!

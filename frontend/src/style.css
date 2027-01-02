@@ -1461,3 +1461,33 @@ kbd {
     display: none;
   }
 }
+
+.inbox-tabs {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 22px;
+  border-bottom: 1px solid #dbe3de;
+  flex-wrap: wrap;
+}
+.inbox-tabs a {
+  padding: 12px 8px;
+  text-decoration: none;
+  color: #4e695e;
+  border-bottom: 3px solid transparent;
+  font-size: 14px;
+}
+.inbox-tabs a.active {
+  color: #155341;
+  font-weight: 650;
+  border-color: #216451;
+}
+@media (max-width: 600px) {
+  .inbox-tabs {
+    gap: 4px;
+  }
+  .inbox-tabs a {
+    font-size: 12px;
+    padding: 7px 3px;
+    flex: 1;
+  }
+}

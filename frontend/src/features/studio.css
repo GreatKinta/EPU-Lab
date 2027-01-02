@@ -311,3 +311,27 @@
 .coursegrid button .lesson-models + h3 {
   margin-top: 11px;
 }
+
+.share-form,
+.share-recipient {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 14px 0;
+  flex-wrap: wrap;
+}
+.share-form .ant-input {
+  flex: 1 1 180px;
+}
+.share-form .ant-select {
+  width: 130px;
+}
+.share-recipient {
+  justify-content: space-between;
+  border-top: 1px solid #dce6df;
+  padding-top: 10px;
+  overflow-wrap: anywhere;
+}
+.share-recipient div {
+  min-width: 0;
+}

@@ -102,7 +102,9 @@ export default function SecureChatPage() {
 
   const [selectedConvId, setSelectedConvId] = useState<string | null>(null);
   const [inspectorMode, setInspectorMode] = useState(false);
-  const [inspectedMsg, setInspectedMsg] = useState<E2eeMessageItem | null>(null);
+  const [inspectedMsg, setInspectedMsg] = useState<E2eeMessageItem | null>(
+    null,
+  );
   const [safetyModalOpen, setSafetyModalOpen] = useState(false);
   const [safetyNumber, setSafetyNumber] = useState<string>("");
 
@@ -172,7 +174,8 @@ export default function SecureChatPage() {
 
   const conversationsQuery = useQuery({
     queryKey: ["e2ee-conversations"],
-    queryFn: () => api<{ items: E2eeConversationItem[] }>("/e2ee/conversations"),
+    queryFn: () =>
+      api<{ items: E2eeConversationItem[] }>("/e2ee/conversations"),
     enabled: Boolean(privateKey),
     refetchInterval: 5000,
   });
@@ -239,7 +242,11 @@ export default function SecureChatPage() {
 
   // Compute Safety Number whenever conversation or safety modal opens
   useEffect(() => {
-    if (!safetyModalOpen || !myFingerprint || !activeConversation?.peer?.key_fingerprint) {
+    if (
+      !safetyModalOpen ||
+      !myFingerprint ||
+      !activeConversation?.peer?.key_fingerprint
+    ) {
       return;
     }
     let active = true;
@@ -320,7 +327,8 @@ export default function SecureChatPage() {
                 recipientId: msg.recipient_id,
               });
               const blob = new Blob([plainBytes], {
-                type: payload.attachment.mime_type || "application/octet-stream",
+                type:
+                  payload.attachment.mime_type || "application/octet-stream",
               });
               const url = URL.createObjectURL(blob);
               if (vaultEpochRef.current !== epoch) {
@@ -366,7 +374,13 @@ export default function SecureChatPage() {
     }
 
     void decryptBatch();
-  }, [messagesQuery.data, privateKey, activeConversation, getConversationKey, message]);
+  }, [
+    messagesQuery.data,
+    privateKey,
+    activeConversation,
+    getConversationKey,
+    message,
+  ]);
 
   useEffect(() => {
     messageEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -453,8 +467,11 @@ export default function SecureChatPage() {
     setSending(true);
     try {
       const convKey = await getConversationKey(activeConversation);
-      let mediaInput: { bytes: Uint8Array; fileName: string; mimeType: string } | null =
-        null;
+      let mediaInput: {
+        bytes: Uint8Array;
+        fileName: string;
+        mimeType: string;
+      } | null = null;
       let mediaKind: "none" | "image" | "video" | "file" = "none";
 
       if (pendingFile) {
@@ -542,7 +559,10 @@ export default function SecureChatPage() {
   }, []);
 
   async function openWebcamRecorder() {
-    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+    if (
+      !navigator.mediaDevices?.getUserMedia ||
+      typeof MediaRecorder === "undefined"
+    ) {
       message.warning(
         "Trình duyệt không hỗ trợ quay video trực tiếp. Bạn có thể bấm biểu tượng kẹp giấy để chọn tệp MP4/WebM từ máy.",
       );
@@ -634,15 +654,11 @@ export default function SecureChatPage() {
     <>
       <div className="page-heading">
         <div>
-          <span className="eyebrow">
-            ZERO-KNOWLEDGE E2EE · LUẬT BẢO VỆ DỮ LIỆU CÁ NHÂN 91/2025/QH15
-          </span>
+          <span className="eyebrow">HỘP THƯ　 /　 CHAT RIÊNG</span>
           <h1>Nhắn tin bảo mật đầu-cuối</h1>
           <p className="muted">
-            Mọi văn bản, hình ảnh &amp; video đều được mã hóa bằng{" "}
-            <b>Web Crypto API (ECDH P-256 + AES-256-GCM)</b> ngay tại trình
-            duyệt. Quản trị viên hay truy vấn SQL trực tiếp vào PostgreSQL đều
-            không thể đọc nội dung.
+            Tin nhắn và tệp trong cuộc trò chuyện riêng được mã hóa tại trình
+            duyệt. Phiếu hỗ trợ dùng kênh riêng cho phòng Lab.
           </p>
         </div>
         {privateKey && (
@@ -672,11 +688,7 @@ export default function SecureChatPage() {
             >
               Trò chuyện mới
             </Button>
-            <Button
-              danger
-              icon={<LockOutlined />}
-              onClick={handleLockVault}
-            >
+            <Button danger icon={<LockOutlined />} onClick={handleLockVault}>
               Khóa két E2EE
             </Button>
           </Space>
@@ -725,9 +737,7 @@ export default function SecureChatPage() {
                 <Form.Item
                   name="passphrase"
                   label="Khẩu lệnh mở két E2EE"
-                  rules={[
-                    { required: true, message: "Nhập khẩu lệnh E2EE" },
-                  ]}
+                  rules={[{ required: true, message: "Nhập khẩu lệnh E2EE" }]}
                 >
                   <Input.Password
                     size="large"
@@ -870,7 +880,8 @@ export default function SecureChatPage() {
                         </div>
                         <div className="e2ee-conv-sub">
                           <span>
-                            {peer?.student_code || roleLabels[peer?.role || "student"]}
+                            {peer?.student_code ||
+                              roleLabels[peer?.role || "student"]}
                           </span>
                           <span>
                             <LockOutlined />{" "}
@@ -898,7 +909,9 @@ export default function SecureChatPage() {
             ) : (
               <>
                 <header className="e2ee-chat-head">
-                  <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                  <div
+                    style={{ display: "flex", alignItems: "center", gap: 12 }}
+                  >
                     <Avatar
                       size={40}
                       style={{ background: "#1b4332", color: "#fff" }}
@@ -909,7 +922,13 @@ export default function SecureChatPage() {
                         ?.slice(0, 1)}
                     </Avatar>
                     <div>
-                      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                      <div
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: 8,
+                        }}
+                      >
                         <strong>{activeConversation.peer.full_name}</strong>
                         <Tag color={roleColors[activeConversation.peer.role]}>
                           {roleLabels[activeConversation.peer.role]}
@@ -957,7 +976,9 @@ export default function SecureChatPage() {
                           key={msg.id}
                           className={`e2ee-row ${isMine ? "mine" : "theirs"}`}
                         >
-                          <div className={`e2ee-bubble ${isMine ? "mine" : "theirs"}`}>
+                          <div
+                            className={`e2ee-bubble ${isMine ? "mine" : "theirs"}`}
+                          >
                             {!dec || dec.status === "decrypting" ? (
                               <span className="muted">
                                 <Spin size="small" /> Đang giải mã AES-256-GCM…
@@ -972,23 +993,31 @@ export default function SecureChatPage() {
                             ) : (
                               <>
                                 {payload?.text && (
-                                  <div className="e2ee-text">{payload.text}</div>
+                                  <div className="e2ee-text">
+                                    {payload.text}
+                                  </div>
                                 )}
 
                                 {msg.media_id && payload?.attachment && (
                                   <div className="e2ee-media-box">
                                     {dec.mediaLoading ? (
                                       <div className="e2ee-media-loading">
-                                        <Spin size="small" /> Đang tải &amp; giải
-                                        mã {msg.media_kind === "video" ? "video" : "ảnh"}…
+                                        <Spin size="small" /> Đang tải &amp;
+                                        giải mã{" "}
+                                        {msg.media_kind === "video"
+                                          ? "video"
+                                          : "ảnh"}
+                                        …
                                       </div>
-                                    ) : dec.mediaUrl && msg.media_kind === "image" ? (
+                                    ) : dec.mediaUrl &&
+                                      msg.media_kind === "image" ? (
                                       <Image
                                         src={dec.mediaUrl}
                                         alt={payload.attachment.file_name}
                                         className="e2ee-img-preview"
                                       />
-                                    ) : dec.mediaUrl && msg.media_kind === "video" ? (
+                                    ) : dec.mediaUrl &&
+                                      msg.media_kind === "video" ? (
                                       <video
                                         controls
                                         playsInline
@@ -996,7 +1025,10 @@ export default function SecureChatPage() {
                                         className="e2ee-video-preview"
                                       />
                                     ) : dec.error ? (
-                                      <Alert type="warning" message={dec.error} />
+                                      <Alert
+                                        type="warning"
+                                        message={dec.error}
+                                      />
                                     ) : null}
 
                                     <div className="e2ee-media-caption">
@@ -1012,7 +1044,9 @@ export default function SecureChatPage() {
                                       {dec.mediaUrl && (
                                         <a
                                           href={dec.mediaUrl}
-                                          download={payload.attachment.file_name}
+                                          download={
+                                            payload.attachment.file_name
+                                          }
                                           style={{ color: "inherit" }}
                                         >
                                           <DownloadOutlined /> Tải bản rõ
@@ -1026,7 +1060,9 @@ export default function SecureChatPage() {
                                   <div className="e2ee-inline-cipher">
                                     <div>
                                       <b>DB ciphertext:</b>{" "}
-                                      <code>{msg.ciphertext_b64.slice(0, 48)}…</code>
+                                      <code>
+                                        {msg.ciphertext_b64.slice(0, 48)}…
+                                      </code>
                                     </div>
                                     <div>
                                       <b>IV:</b> <code>{msg.msg_iv}</code>
@@ -1034,7 +1070,9 @@ export default function SecureChatPage() {
                                         <>
                                           {" "}
                                           · <b>Disk:</b>{" "}
-                                          <code>e2ee/{msg.media_meta.storage_name}</code>
+                                          <code>
+                                            e2ee/{msg.media_meta.storage_name}
+                                          </code>
                                         </>
                                       )}
                                     </div>
@@ -1072,7 +1110,8 @@ export default function SecureChatPage() {
                         closable
                         onClose={() => {
                           setPendingFile(null);
-                          if (fileInputRef.current) fileInputRef.current.value = "";
+                          if (fileInputRef.current)
+                            fileInputRef.current.value = "";
                         }}
                       >
                         {pendingFile.type.startsWith("video/") ? (
@@ -1192,7 +1231,9 @@ export default function SecureChatPage() {
                     </Tag>
                   </Space>
                   <div className="muted" style={{ fontSize: 12 }}>
-                    {person.student_code ? `MSV: ${person.student_code} · ` : ""}
+                    {person.student_code
+                      ? `MSV: ${person.student_code} · `
+                      : ""}
                     {person.email}
                   </div>
                 </div>
@@ -1289,20 +1330,32 @@ export default function SecureChatPage() {
               description="Trình duyệt giải mã cục bộ bằng Private Key trên RAM. Bất kỳ ai (kể cả Admin DB chạy SELECT * FROM e2ee_messages hay mở tệp trên ổ đĩa) chỉ thấy bản mã AES-256-GCM dưới đây."
             />
 
-            <Card size="small" title="1. Nội dung 2 người dùng đầu-cuối xem được (RAM trình duyệt)">
+            <Card
+              size="small"
+              title="1. Nội dung 2 người dùng đầu-cuối xem được (RAM trình duyệt)"
+            >
               <Descriptions column={1} size="small">
                 <Descriptions.Item label="Văn bản giải mã">
-                  {decryptedMap[inspectedMsg.id]?.payload?.text || "(Không có văn bản)"}
+                  {decryptedMap[inspectedMsg.id]?.payload?.text ||
+                    "(Không có văn bản)"}
                 </Descriptions.Item>
                 {decryptedMap[inspectedMsg.id]?.payload?.attachment && (
                   <>
                     <Descriptions.Item label="Tên tệp gốc (được mã hóa kín)">
-                      {decryptedMap[inspectedMsg.id]?.payload?.attachment?.file_name}
+                      {
+                        decryptedMap[inspectedMsg.id]?.payload?.attachment
+                          ?.file_name
+                      }
                     </Descriptions.Item>
                     <Descriptions.Item label="MIME / Dung lượng gốc">
-                      {decryptedMap[inspectedMsg.id]?.payload?.attachment?.mime_type} ·{" "}
+                      {
+                        decryptedMap[inspectedMsg.id]?.payload?.attachment
+                          ?.mime_type
+                      }{" "}
+                      ·{" "}
                       {formatBytes(
-                        decryptedMap[inspectedMsg.id]?.payload?.attachment?.size || 0,
+                        decryptedMap[inspectedMsg.id]?.payload?.attachment
+                          ?.size || 0,
                       )}
                     </Descriptions.Item>
                   </>
@@ -1331,7 +1384,10 @@ export default function SecureChatPage() {
                   <Typography.Text code>{inspectedMsg.msg_iv}</Typography.Text>
                 </Descriptions.Item>
                 <Descriptions.Item label="wrapped_key_b64 (DEK 256-bit đã bọc)">
-                  <Typography.Text code style={{ fontSize: 11, wordBreak: "break-all" }}>
+                  <Typography.Text
+                    code
+                    style={{ fontSize: 11, wordBreak: "break-all" }}
+                  >
                     {inspectedMsg.wrapped_key_b64}
                   </Typography.Text>
                 </Descriptions.Item>
@@ -1342,7 +1398,8 @@ export default function SecureChatPage() {
                   <>
                     <Descriptions.Item label="Tệp đĩa mã hóa (không header ảnh/video)">
                       <Typography.Text code>
-                        /data/uploads/e2ee/{inspectedMsg.media_meta.storage_name}
+                        /data/uploads/e2ee/
+                        {inspectedMsg.media_meta.storage_name}
                       </Typography.Text>
                     </Descriptions.Item>
                     <Descriptions.Item label="SHA-256 bản mã nhị phân">
@@ -1420,8 +1477,8 @@ export default function SecureChatPage() {
           }}
         />
         <p className="muted" style={{ marginTop: 8 }}>
-          Video sau khi dừng quay sẽ được mã hóa AES-256-GCM ngay tại trình duyệt
-          trước khi tải lên máy chủ.
+          Video sau khi dừng quay sẽ được mã hóa AES-256-GCM ngay tại trình
+          duyệt trước khi tải lên máy chủ.
         </p>
       </Modal>
     </>

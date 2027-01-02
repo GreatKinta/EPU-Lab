@@ -1,0 +1,199 @@
+.df-top,
+.df-roles,
+.df-dots,
+.df-chart {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.df-top {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.df-grid {
+  display: grid;
+  grid-template-columns: 215px minmax(0, 1fr);
+  margin-top: 22px;
+  gap: 24px;
+}
+.df-grid nav {
+  display: grid;
+  gap: 5px;
+  align-content: start;
+}
+.sl .df-grid nav button,
+.sl .df-roles button:not(.ant-btn) {
+  padding: 12px;
+  border-radius: 9px;
+  text-align: left;
+  font-weight: 550;
+}
+.df-grid nav span {
+  font-size: 11px;
+  letter-spacing: 1px;
+  opacity: 0.75;
+  margin-right: 13px;
+}
+.sl .df-grid button[aria-pressed="true"] {
+  background: #174d42;
+  color: #fff;
+}
+.sl .df-grid button[aria-pressed="false"]:hover {
+  background: #e7f0e6;
+}
+.df-main {
+  min-width: 0;
+  background: #f6f9f5;
+  border: 1px solid #e0e9df;
+  padding: 24px;
+  border-radius: 14px;
+}
+.df-main h3 {
+  font-size: 24px;
+  letter-spacing: -0.6px;
+  margin: 8px 0;
+}
+.df-main p {
+  margin: 10px 0 16px;
+}
+.df-choices {
+  display: grid;
+  gap: 12px;
+}
+.df-roles {
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+.df-main .sl-note {
+  background: #e5f0e4;
+}
+.df-main hr {
+  border: 0;
+  border-top: 1px solid #d7e0d6;
+  margin: 20px 0;
+}
+.df-console {
+  background: #103932;
+  border-radius: 12px;
+  color: #e0f9d0;
+  padding: 18px;
+  margin: 16px 0;
+}
+.df-console small {
+  display: block;
+  color: #b0d4c3;
+  font-size: 11px;
+  letter-spacing: 1px;
+  margin: 8px 0;
+}
+.df-console code,
+.df-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  display: block;
+  font-size: 15px;
+  padding-bottom: 6px;
+}
+.df-dots {
+  margin: 16px 0;
+  gap: 4px;
+}
+.df-dots i {
+  background: #dce4df;
+  height: 22px;
+  flex: 1;
+  border-radius: 4px;
+}
+.df-dots .pass {
+  background: #23826b;
+}
+.df-dots .fail,
+.df-chart em {
+  background: #e39439;
+}
+.df-chart {
+  gap: 4px;
+  margin: 12px 0;
+  text-align: center;
+}
+.df-chart > div {
+  flex: 1;
+  min-width: 0;
+}
+.df-chart > div > div {
+  display: flex;
+  align-items: end;
+  height: 78px;
+  background: #e6ece5;
+}
+.df-chart i,
+.df-chart em {
+  width: 100%;
+  display: block;
+}
+.df-chart i {
+  background: #20856e;
+}
+.df-chart small {
+  white-space: nowrap;
+  font-size: 10px;
+}
+.df-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.df-stats div {
+  background: white;
+  padding: 12px;
+  border: 1px solid #dde4de;
+  border-radius: 9px;
+}
+.df-stats strong {
+  display: block;
+  font-size: 24px;
+}
+@media (max-width: 900px) {
+  .df-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .df-grid nav {
+    grid-template-columns: 1fr 1fr;
+  }
+  .sl .df-grid nav button {
+    font-size: 12px;
+    padding: 8px;
+  }
+  .df-grid nav span {
+    display: none;
+  }
+  .df-main {
+    padding: 12px;
+  }
+  .df-chart small {
+    font-size: 9px;
+  }
+  .df-roles {
+    gap: 2px;
+  }
+  .df-main .sl-suite {
+    font-size: 12px;
+  }
+  .df-stats div {
+    font-size: 12px;
+    padding: 8px;
+  }
+}
+
+.df-chart small {
+  display: block;
+  height: 16px;
+}
+.df-chart > div {
+  overflow: visible;
+}
+.df-chart > div > small:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

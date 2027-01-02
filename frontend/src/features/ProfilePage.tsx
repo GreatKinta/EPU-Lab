@@ -35,6 +35,31 @@ import { evaluatePasswordStrength } from "../lib/password";
 import type { Role, User, UserSession } from "../lib/types";
 import { useAuth, useAvatarUrl } from "./auth";
 
+function describeDevice(agent: string | null) {
+  const ua = agent ?? "";
+  const browser = /Edg(iOS|A)?\//.test(ua)
+    ? "Edge"
+    : /Firefox|FxiOS/.test(ua)
+      ? "Firefox"
+      : /Chrome|CriOS/.test(ua)
+        ? "Chrome"
+        : /Safari/.test(ua)
+          ? "Safari"
+          : "Trình duyệt";
+  const os = /iPhone|iPad/.test(ua)
+    ? "iOS"
+    : /Android/.test(ua)
+      ? "Android"
+      : /Windows/.test(ua)
+        ? "Windows"
+        : /Macintosh/.test(ua)
+          ? "macOS"
+          : /Linux/.test(ua)
+            ? "Linux"
+            : "";
+  return [browser, os].filter(Boolean).join(" · ");
+}
+
 const roleLabels: Record<Role, string> = {
   admin: "Quản trị viên",
   staff: "Cán bộ phòng Lab",
@@ -73,6 +98,7 @@ export default function ProfilePage() {
   const sessionsQuery = useQuery({
     queryKey: ["auth-sessions"],
     queryFn: () => api<UserSession[]>("/auth/sessions"),
+    refetchInterval: 30_000,
     enabled: Boolean(user),
   });
 
@@ -263,7 +289,11 @@ export default function ProfilePage() {
                 {user.full_name}
               </Typography.Title>
               <Space>
-                <Tag color="green">{roleLabels[user.role]}</Tag>
+                <Tag color="green">
+                  {sessionStorage.getItem("lab-role") === "lecturer"
+                    ? "Giảng viên"
+                    : roleLabels[user.role]}
+                </Tag>
                 <Tag color={user.totp_enabled ? "blue" : "default"}>
                   {user.totp_enabled ? "2FA: Đã bật" : "2FA: Chưa bật"}
                 </Tag>
@@ -275,7 +305,9 @@ export default function ProfilePage() {
                 hidden
                 aria-label="Tải ảnh đại diện"
                 accept="image/png,image/jpeg,image/webp"
-                onChange={(e) => handleAvatarChange(e.target.files?.[0] || null)}
+                onChange={(e) =>
+                  handleAvatarChange(e.target.files?.[0] || null)
+                }
               />
               <Space style={{ marginTop: 18 }} wrap>
                 <Button
@@ -415,7 +447,9 @@ export default function ProfilePage() {
               title={
                 <Space>
                   <SafetyCertificateOutlined />
-                  <span>Xác thực 2 lớp (2FA · Google Authenticator / Authy)</span>
+                  <span>
+                    Xác thực 2 lớp (2FA · Google Authenticator / Authy)
+                  </span>
                 </Space>
               }
               extra={
@@ -432,10 +466,7 @@ export default function ProfilePage() {
                     message="Tài khoản đang được bảo vệ bằng xác thực 2 lớp TOTP (RFC 6238)."
                     description="Mỗi lần đăng nhập cần nhập thêm mã 6 số từ ứng dụng xác thực hoặc mã dự phòng 1 lần."
                   />
-                  <Button
-                    danger
-                    onClick={() => setDisableModalOpen(true)}
-                  >
+                  <Button danger onClick={() => setDisableModalOpen(true)}>
                     Tắt xác thực 2 lớp (2FA)
                   </Button>
                 </Space>
@@ -444,24 +475,36 @@ export default function ProfilePage() {
                   <Col xs={24} sm={10} style={{ textAlign: "center" }}>
                     <QRCode value={setup2fa.otpauth_uri} size={184} />
                     <div style={{ marginTop: 8 }}>
-                      <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                      <Typography.Text
+                        type="secondary"
+                        style={{ fontSize: 12 }}
+                      >
                         Quét bằng Google Authenticator hoặc Authy
                       </Typography.Text>
                     </div>
                   </Col>
                   <Col xs={24} sm={14}>
-                    <Space direction="vertical" style={{ width: "100%" }} size={12}>
+                    <Space
+                      direction="vertical"
+                      style={{ width: "100%" }}
+                      size={12}
+                    >
                       <div>
                         <Typography.Text strong>
                           Hoặc nhập mã bí mật thủ công:
                         </Typography.Text>
                         <Space style={{ marginTop: 6 }}>
-                          <Typography.Text code>{setup2fa.secret}</Typography.Text>
+                          <Typography.Text code>
+                            {setup2fa.secret}
+                          </Typography.Text>
                           <Button
                             size="small"
                             icon={<CopyOutlined />}
                             onClick={() =>
-                              copyText(setup2fa.secret, "Đã sao chép mã bí mật 2FA")
+                              copyText(
+                                setup2fa.secret,
+                                "Đã sao chép mã bí mật 2FA",
+                              )
                             }
                           >
                             Chép
@@ -639,7 +682,9 @@ export default function ProfilePage() {
               <List
                 loading={sessionsQuery.isLoading}
                 dataSource={sessionsQuery.data || []}
-                locale={{ emptyText: "Không có phiên nào khác đang hoạt động." }}
+                locale={{
+                  emptyText: "Không có phiên nào khác đang hoạt động.",
+                }}
                 renderItem={(item) => (
                   <List.Item
                     actions={[
@@ -662,21 +707,21 @@ export default function ProfilePage() {
                   >
                     <List.Item.Meta
                       title={
-                        <Space>
-                          <span className="mono">
-                            {item.ip_address || "Không rõ IP"}
+                        <Space wrap>
+                          <span title={item.user_agent || undefined}>
+                            {describeDevice(item.user_agent)}
                           </span>
                           <Typography.Text
                             type="secondary"
                             style={{ fontSize: 12 }}
                           >
-                            Đăng nhập: {date(item.created_at)}
+                            Cấp phiên lúc {date(item.created_at)}
                           </Typography.Text>
                         </Space>
                       }
                       description={
                         <span style={{ fontSize: 12 }}>
-                          {item.user_agent || "Trình duyệt web"} · Hết hạn:{" "}
+                          {item.ip_address || "Không rõ IP"} · Hết hạn lúc{" "}
                           {date(item.expires_at)}
                         </span>
                       }

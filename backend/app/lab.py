@@ -7,12 +7,14 @@ from uuid import UUID, uuid4
 
 import httpx
 from fastapi import APIRouter, HTTPException
+from fastapi.responses import JSONResponse
 from sqlalchemy import DateTime, ForeignKey, String, delete, select
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base, utcnow
 from app.core.security import CurrentUser, Db
+from app.modules.audit.service import record
 from app.modules.identity.models import User
 from app.modules.inventory.models import Equipment
 from app.modules.inventory.schemas import EquipmentOut
@@ -125,6 +127,11 @@ def lessons(user: CurrentUser):
     return sim()
 
 
+def share_active(grant):
+    # Existing true grants remain valid. New timed grants store a UTC epoch.
+    return grant is True or (type(grant) is int and grant > utcnow().timestamp())
+
+
 @router.get("/workspace")
 def workspace(db: Db, user: CurrentUser):
     own = Record.owner == user.id
@@ -149,6 +156,27 @@ def workspace(db: Db, user: CurrentUser):
                 select(Record).where(Record.kind == kind, where).order_by(Record.created.desc())
             )
         )
+    projects = []
+    for project in result["project"]:
+        if project.owner == user.id:
+            projects.append(project)
+        else:
+            grant = project.data.get("shares", {}).get(str(user.id))
+            if share_active(grant):
+                # Do not expose the membership list or stale content to recipients.
+                projects.append(
+                    dict(
+                        id=project.id,
+                        owner=project.owner,
+                        created=project.created,
+                        data=dict(
+                            content={"title": project.data["content"]["title"]},
+                            rev=project.data["rev"],
+                            until=None if grant is True else grant,
+                        ),
+                    )
+                )
+    result["project"] = projects
     tasks = [r.id for r in result["task"]]
     result["submission"] = list(
         db.scalars(
@@ -202,7 +230,27 @@ def versions(project: UUID, db: Db, user: CurrentUser):
 @router.post("/{action}")
 def action(action: str, d: dict, db: Db, user: CurrentUser):
     try:
-        return process(action, d, db, user)
+        # Roll back the operation independently of the security event on denial.
+        with db.begin_nested():
+            return process(action, d, db, user)
+    except HTTPException as exc:
+        if exc.status_code != 403:
+            raise
+        try:
+            target = UUID(str(d.get("id")))
+        except ValueError:
+            target = user.id
+        record(
+            db,
+            user,
+            "lab",
+            target,
+            "LabAccessDenied",
+            after={"role": user.active_role, "operation": action, "outcome": "denied"},
+            severity="WARNING",
+        )
+        # A normal error response allows get_db to persist only the denial event.
+        return JSONResponse(status_code=403, content={"detail": exc.detail})
     except (KeyError, ValueError, TypeError, IndexError, AttributeError):
         raise HTTPException(422, "Dữ liệu không hợp lệ") from None
 
@@ -211,6 +259,17 @@ def process(action, d, db, user):
     check(len(json.dumps(d)) < 190000, "Dự án quá lớn", 413)
     uid = user.id
     role = user.active_role
+
+    def event(name, target, **fields):
+        # Only selected metadata. Never serialize request bodies, code or grading notes.
+        record(
+            db,
+            user,
+            "lab",
+            target,
+            name,
+            after={"role": role, "operation": action, "outcome": "allowed", **fields},
+        )
 
     def get(kind, ident=None):
         row = db.scalar(
@@ -225,6 +284,14 @@ def process(action, d, db, user):
         row = Record(kind=kind, data=data, owner=uid, parent=parent)
         db.add(row)
         db.flush()
+        actions = {
+            "run": "SimulationStarted",
+            "submission": "SubmissionCreated",
+            "class": "ClassCreated",
+            "task": "AssignmentCreated",
+        }
+        if kind in actions:
+            event(actions[kind], row.id)
         return row
 
     def person():
@@ -257,10 +324,16 @@ def process(action, d, db, user):
         u = person()
         if "roles" in d:
             check(u.id != uid and set(d["roles"]) <= {"admin", "lecturer", "staff", "student"})
+            prior = set(roles(db, u))
             db.execute(delete(LabRole).where(LabRole.account == u.id))
             for r in set(d["roles"]) - {u.role}:
                 db.add(LabRole(account=u.id, role=r))
             db.flush()
+            current = set(roles(db, u))
+            for value in sorted(current - prior):
+                event("RoleGranted", u.id, assigned_role=value)
+            for value in sorted(prior - current):
+                event("RoleRevoked", u.id, assigned_role=value)
         return dict(base=u.role, roles=roles(db, u))
     if action == "run":
         check(isinstance(d["code"], str) and len(d["code"]) <= 4096, "Kiểm tra mã", 422)
@@ -278,6 +351,7 @@ def process(action, d, db, user):
         check(run.owner == uid and not run.data["stopped"])
         if action == "stop":
             run.data = {"stopped": True}
+            event("SimulationStopped", run.id)
             return True
         if action == "command":
             check(
@@ -286,10 +360,11 @@ def process(action, d, db, user):
                 "Không có tín hiệu mới",
                 409,
             )
-            run.data = dict(
-                run.data,
-                pending={d["key"]: bool(d["value"])} if d["key"] in ("mute", "armed") else {},
+            check(
+                d["key"] in ("mute", "armed") and type(d["value"]) is bool, "Lệnh không hợp lệ", 422
             )
+            run.data = dict(run.data, pending={d["key"]: d["value"]})
+            event("IoTCommandQueued", run.id, control=d["key"], enabled=d["value"])
             return True
         command = dict(d["command"], **run.data.get("pending", {}))
         check(
@@ -320,15 +395,46 @@ def process(action, d, db, user):
         add("version", p.data, p.id)
         p.data = dict(p.data, content=content, rev=d["rev"] + 1)
         return p
+    if action == "open_shared":
+        p = get("project")
+        check(
+            share_active(p.data.get("shares", {}).get(str(uid))),
+            "Chia sẻ đã hết hạn hoặc bị thu hồi",
+        )
+        event("SharedProjectOpened", p.id)
+        return p.data["content"]
+    if action == "recipients":
+        p = get("project")
+        check(p.owner == uid)
+        grants = p.data["shares"]
+        return [
+            dict(
+                id=u.id,
+                email=u.email,
+                until=None if grants[str(u.id)] is True else grants[str(u.id)],
+                active=share_active(grants[str(u.id)]),
+            )
+            for u in db.scalars(
+                select(User).where(User.id.in_([UUID(k) for k in grants])).order_by(User.email)
+            )
+        ]
     if action == "share":
         p = get("project")
         check(p.owner == uid)
         shares = p.data["shares"].copy()
-        key = str(person().id)
+        check(type(d["grant"]) is bool, "Quyền không hợp lệ", 422)
         if d["grant"]:
-            shares[key] = True
+            key = str(person().id)
+            check(key != str(uid), "Bạn đã là chủ dự án", 422)
+            hours = d.get("hours", 0)
+            check(type(hours) is int and hours in (0, 1, 24, 168), "Thời hạn không hợp lệ", 422)
+            shares[key] = int((utcnow() + timedelta(hours=hours)).timestamp()) if hours else True
+            event("ProjectShared", p.id, recipient=key, hours=hours)
         else:
-            shares.pop(key, None)
+            key = str(UUID(d["recipient"])) if d.get("recipient") else str(person().id)
+            check(key in shares, "Không còn chia sẻ này", 404)
+            shares.pop(key)
+            event("ProjectShareRevoked", p.id, recipient=key)
         p.data = dict(p.data, shares=shares)
         return True
     if action == "class":
@@ -381,6 +487,7 @@ def process(action, d, db, user):
         sub = get("submission")
         check(role == "lecturer" and get("task", str(sub.parent)).owner == uid)
         check(0 <= d["score"] <= 100 and d["note"].strip(), "Nhập điểm và nhận xét", 422)
+        event("GradeChanged", sub.id)
         sub.data = dict(
             sub.data,
             history=sub.data["history"]

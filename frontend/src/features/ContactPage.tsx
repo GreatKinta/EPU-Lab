@@ -1,33 +1,30 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import {
   Alert,
   App,
   Button,
-  Card,
-  Col,
+  Pagination,
   Descriptions,
   Empty,
   Form,
   Input,
   Modal,
-  Row,
+  Spin,
   Select,
   Space,
-  Table,
   Tag,
   Typography,
 } from "antd";
 import {
   ClockCircleOutlined,
-  CustomerServiceOutlined,
   EnvironmentOutlined,
   MailOutlined,
-  MessageOutlined,
   PhoneOutlined,
   SendOutlined,
 } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useLocation } from "react-router-dom";
+import "./inbox.css";
+import { useLocation, useNavigate } from "react-router-dom";
 import { api, date, json } from "../lib/api";
 import type {
   ContactCategory,
@@ -44,13 +41,6 @@ const categoryLabels: Record<ContactCategory, string> = {
   OTHER: "Khác",
 };
 
-const categoryColors: Record<ContactCategory, string> = {
-  GENERAL: "blue",
-  EQUIPMENT_ISSUE: "volcano",
-  LOAN_SUPPORT: "cyan",
-  OTHER: "default",
-};
-
 const statusLabels: Record<ContactStatus, string> = {
   OPEN: "Mới tiếp nhận",
   IN_PROGRESS: "Đang xử lý",
@@ -65,16 +55,20 @@ const statusColors: Record<ContactStatus, string> = {
 
 export default function ContactPage() {
   const { user } = useAuth();
-  const isStaff = user?.role !== "student";
+  const isStaff = user?.role === "admin" || user?.role === "staff";
   const { message } = App.useApp();
   const client = useQueryClient();
   const location = useLocation();
   const [form] = Form.useForm();
-  const [replyForm] = Form.useForm();
+  const navigate = useNavigate();
+  const params = new URLSearchParams(location.search);
+  const id = params.get("ticket");
+  const [creating, compose] = useState(false);
+  const open = (ticket: string) => navigate("/contact?ticket=" + ticket);
+
   const [page, setPage] = useState(1);
   const [statusFilter, setStatusFilter] = useState<string | undefined>();
   const [categoryFilter, setCategoryFilter] = useState<string | undefined>();
-  const [activeItem, setActiveItem] = useState<ContactMessage | null>(null);
 
   useEffect(() => {
     const params = new URLSearchParams(location.search);
@@ -84,12 +78,21 @@ export default function ContactPage() {
     if (cat && cat in categoryLabels) next.category = cat;
     if (eqCode) next.equipment_code = eqCode;
     if (Object.keys(next).length > 0) {
+      compose(true);
       form.setFieldsValue(next);
     }
   }, [location.search, form]);
 
   const listQuery = useQuery({
-    queryKey: ["contact", page, statusFilter, categoryFilter],
+    refetchInterval: 5000,
+    queryKey: [
+      "contact",
+      user?.id,
+      user?.role,
+      page,
+      statusFilter,
+      categoryFilter,
+    ],
     queryFn: () =>
       api<Page<ContactMessage>>(
         `/contact?${new URLSearchParams({
@@ -117,7 +120,12 @@ export default function ContactPage() {
           equipment_code: values.equipment_code?.trim() || null,
         }),
       ),
-    onSuccess: () => {
+    onSuccess: (item) => {
+      compose(false);
+      setPage(1);
+      setStatusFilter(undefined);
+      setCategoryFilter(undefined);
+      open(item.id);
       form.resetFields();
       form.setFieldsValue({ category: "GENERAL" });
       client.invalidateQueries({ queryKey: ["contact"] });
@@ -126,239 +134,31 @@ export default function ContactPage() {
     onError: (e) => message.error((e as Error).message),
   });
 
-  const updateMutation = useMutation({
-    mutationFn: ({
-      id,
-      status,
-      staff_reply,
-    }: {
-      id: string;
-      status: ContactStatus;
-      staff_reply?: string;
-    }) =>
-      api<ContactMessage>(
-        `/contact/${id}`,
-        json("PATCH", {
-          status,
-          staff_reply: staff_reply?.trim() || null,
-        }),
-      ),
-    onSuccess: () => {
-      setActiveItem(null);
-      client.invalidateQueries({ queryKey: ["contact"] });
-      message.success("Đã cập nhật phản hồi yêu cầu");
-    },
-    onError: (e) => message.error((e as Error).message),
-  });
-
-  function openHandleModal(item: ContactMessage) {
-    setActiveItem(item);
-    replyForm.setFieldsValue({
-      status: item.status === "OPEN" ? "RESOLVED" : item.status,
-      staff_reply: item.staff_reply || "",
-    });
-  }
-
   return (
     <>
-      <div className="page-heading">
+      <div className={"tc-top" + (id ? " has-chat" : "")}>
         <div>
-          <span className="eyebrow">HỖ TRỢ PHÒNG LAB</span>
-          <h1>Liên hệ &amp; Báo hỏng thiết bị</h1>
-          <p className="muted">
+          <h1>Hộp thư hỗ trợ</h1>
+          <p>
             {isStaff
-              ? "Tiếp nhận phản hồi, yêu cầu hỗ trợ và báo hỏng thiết bị từ sinh viên."
-              : "Gửi câu hỏi hỗ trợ mượn trả hoặc báo sự cố thiết bị trực tiếp cho cán bộ phòng Lab."}
+              ? "Tiếp nhận, trao đổi và xử lý yêu cầu của phòng Lab."
+              : "Mỗi phiếu là một cuộc trò chuyện với phòng Lab."}
           </p>
         </div>
+        <Button type="primary" onClick={() => compose(true)}>
+          Tạo phiếu hỗ trợ
+        </Button>
       </div>
-
-      <Row gutter={[20, 20]} style={{ marginBottom: 24 }}>
-        <Col xs={24} lg={9}>
-          <Card
-            title={
-              <Space>
-                <CustomerServiceOutlined />
-                <span>Thông tin phòng Lab · EPU Lab</span>
-              </Space>
-            }
-          >
-            <Descriptions
-              column={1}
-              size="small"
-              items={[
-                {
-                  key: "addr",
-                  label: (
-                    <Space size={6}>
-                      <EnvironmentOutlined /> Địa điểm
-                    </Space>
-                  ),
-                  children:
-                    "Phòng Thực hành CNTT · Trường ĐH Điện lực, 235 Hoàng Quốc Việt, Hà Nội",
-                },
-                {
-                  key: "hours",
-                  label: (
-                    <Space size={6}>
-                      <ClockCircleOutlined /> Giờ trực Lab
-                    </Space>
-                  ),
-                  children: "Thứ 2 – Thứ 6 · 07:30 – 17:00 (trừ ngày lễ)",
-                },
-                {
-                  key: "phone",
-                  label: (
-                    <Space size={6}>
-                      <PhoneOutlined /> Hotline trực Lab
-                    </Space>
-                  ),
-                  children: "024 2245 2662 (máy lẻ 204)",
-                },
-                {
-                  key: "email",
-                  label: (
-                    <Space size={6}>
-                      <MailOutlined /> Email hỗ trợ
-                    </Space>
-                  ),
-                  children: "epulab.support@epu.vn",
-                },
-              ]}
-            />
-            <Alert
-              style={{ marginTop: 16, marginBottom: 0 }}
-              type="info"
-              showIcon
-              title="Hướng dẫn báo hỏng thiết bị"
-              description="Vui lòng ghi rõ mã thiết bị (VD: EQ-0001) và mô tả tình trạng thực tế để cán bộ phòng Lab kiểm tra, thay thế kịp thời."
-            />
-          </Card>
-        </Col>
-
-        <Col xs={24} lg={15}>
-          <Card
-            title={
-              <Space>
-                <MessageOutlined />
-                <span>Gửi yêu cầu hỗ trợ / báo hỏng</span>
-              </Space>
-            }
-          >
-            <Form
-              form={form}
-              layout="vertical"
-              requiredMark={false}
-              initialValues={{ category: "GENERAL" }}
-              onFinish={(values) => submitMutation.mutate(values)}
-            >
-              <div className="form-pair">
-                <Form.Item
-                  name="category"
-                  label="Loại yêu cầu"
-                  rules={[{ required: true, message: "Chọn loại yêu cầu" }]}
-                >
-                  <Select
-                    options={Object.entries(categoryLabels).map(
-                      ([value, label]) => ({ value, label }),
-                    )}
-                  />
-                </Form.Item>
-                <Form.Item
-                  name="equipment_code"
-                  label="Mã thiết bị liên quan (tùy chọn)"
-                  rules={[{ max: 80 }]}
-                >
-                  <Input placeholder="VD: EQ-0001" />
-                </Form.Item>
-              </div>
-              <Form.Item
-                name="subject"
-                label="Tiêu đề"
-                rules={[
-                  {
-                    required: true,
-                    whitespace: true,
-                    message: "Nhập tiêu đề yêu cầu",
-                  },
-                  { min: 3, message: "Tiêu đề tối thiểu 3 ký tự" },
-                  { max: 200 },
-                ]}
-              >
-                <Input placeholder="VD: Cảm biến siêu âm HC-SR04 không trả tín hiệu" />
-              </Form.Item>
-              <Form.Item
-                name="message"
-                label="Nội dung chi tiết"
-                rules={[
-                  {
-                    required: true,
-                    whitespace: true,
-                    message: "Nhập nội dung chi tiết",
-                  },
-                  { min: 5, message: "Nội dung tối thiểu 5 ký tự" },
-                  { max: 3000 },
-                ]}
-              >
-                <Input.TextArea
-                  rows={4}
-                  placeholder="Mô tả chi tiết tình trạng thiết bị, thời gian phát sinh hoặc câu hỏi cần hỗ trợ..."
-                />
-              </Form.Item>
-              <Space
-                style={{ width: "100%", justifyContent: "space-between" }}
-                wrap
-              >
-                <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                  Người gửi: <b>{user?.full_name}</b>
-                  {user?.student_code ? ` (${user.student_code})` : ""} ·{" "}
-                  {user?.email}
-                </Typography.Text>
-                <Button
-                  type="primary"
-                  htmlType="submit"
-                  icon={<SendOutlined />}
-                  loading={submitMutation.isPending}
-                >
-                  Gửi yêu cầu
-                </Button>
-              </Space>
-            </Form>
-          </Card>
-        </Col>
-      </Row>
-
-      <section className="table-panel">
-        <div className="table-toolbar">
-          <div>
-            <Typography.Title level={5} style={{ margin: 0 }}>
-              {isStaff
-                ? "Danh sách yêu cầu liên hệ & báo hỏng"
-                : "Lịch sử yêu cầu của bạn"}
-            </Typography.Title>
-          </div>
-          <Space wrap>
+      <div className={"tc-layout " + (id ? "tc-selected" : "")}>
+        <aside className="tc-list">
+          <div className="tc-filters">
             <Select
+              aria-label="Trạng thái"
+              placeholder="Trạng thái"
               allowClear
-              placeholder="Tất cả phân loại"
-              style={{ width: 200 }}
-              value={categoryFilter}
-              onChange={(v) => {
-                setCategoryFilter(v || undefined);
-                setPage(1);
-              }}
-              options={Object.entries(categoryLabels).map(([value, label]) => ({
-                value,
-                label,
-              }))}
-            />
-            <Select
-              allowClear
-              placeholder="Tất cả trạng thái"
-              style={{ width: 170 }}
               value={statusFilter}
               onChange={(v) => {
-                setStatusFilter(v || undefined);
+                setStatusFilter(v);
                 setPage(1);
               }}
               options={Object.entries(statusLabels).map(([value, label]) => ({
@@ -366,215 +166,454 @@ export default function ContactPage() {
                 label,
               }))}
             />
-          </Space>
-        </div>
-
-        {listQuery.error && (
-          <Alert
-            type="error"
-            showIcon
-            title={(listQuery.error as Error).message}
+            <Select
+              aria-label="Loại phiếu"
+              placeholder="Loại phiếu"
+              allowClear
+              value={categoryFilter}
+              onChange={(v) => {
+                setCategoryFilter(v);
+                setPage(1);
+              }}
+              options={Object.entries(categoryLabels).map(([value, label]) => ({
+                value,
+                label,
+              }))}
+            />
+          </div>
+          <div className="tc-scroll">
+            {listQuery.isPending ? (
+              <Spin />
+            ) : listQuery.isError ? (
+              <Alert type="error" title={listQuery.error.message} />
+            ) : !listQuery.data.items.length ? (
+              <Empty description="Chưa có phiếu phù hợp" />
+            ) : (
+              listQuery.data.items.map((t) => (
+                <button
+                  className="tc-ticket"
+                  key={t.id}
+                  aria-pressed={t.id === id}
+                  onClick={() => open(t.id)}
+                >
+                  <small>
+                    <Tag color={statusColors[t.status]}>
+                      {statusLabels[t.status]}
+                    </Tag>{" "}
+                    {date(t.updated_at)}
+                  </small>
+                  <b>{t.subject}</b>
+                  <span>
+                    {isStaff ? t.sender_name : categoryLabels[t.category]} · #
+                    {t.id.slice(0, 8)}
+                  </span>
+                </button>
+              ))
+            )}
+          </div>
+          <Pagination
+            simple
+            hideOnSinglePage
+            pageSize={10}
+            total={listQuery.data?.total}
+            current={page}
+            onChange={(v) => setPage(v)}
           />
+        </aside>
+        {id ? (
+          <Chat key={id} id={id} back={() => navigate("/contact")} />
+        ) : (
+          <div className="tc-empty">
+            <MailOutlined style={{ fontSize: 40 }} />
+            <b>Chọn một cuộc trò chuyện</b>
+            <p>Gửi phiếu hỗ trợ mới hoặc mở lại lịch sử bên trái.</p>
+            <Button onClick={() => compose(true)}>Bắt đầu trao đổi</Button>
+          </div>
         )}
-
-        <Table
-          rowKey="id"
-          loading={listQuery.isFetching}
-          dataSource={listQuery.data?.items}
-          scroll={{ x: 960 }}
-          pagination={{
-            current: page,
-            pageSize: 10,
-            total: listQuery.data?.total,
-            onChange: setPage,
-          }}
-          locale={{
-            emptyText: (
-              <Empty description="Chưa có yêu cầu liên hệ hoặc báo hỏng nào" />
-            ),
-          }}
-          columns={[
-            ...(isStaff
-              ? [
-                  {
-                    title: "NGƯỜI GỬI",
-                    key: "sender",
-                    width: 200,
-                    render: (_: unknown, item: ContactMessage) => (
-                      <div>
-                        <b>{item.sender_name}</b>
-                        <div className="muted" style={{ fontSize: 11 }}>
-                          {item.sender_student_code
-                            ? `MSV: ${item.sender_student_code}`
-                            : item.sender_email}
-                          {item.sender_phone ? ` · ${item.sender_phone}` : ""}
-                        </div>
-                      </div>
-                    ),
-                  },
-                ]
-              : []),
+      </div>
+      <details className="tc-info">
+        <summary>Thông tin liên hệ và giờ trực phòng Lab</summary>{" "}
+        <Descriptions
+          column={1}
+          size="small"
+          items={[
             {
-              title: "LOẠI YÊU CẦU",
-              dataIndex: "category",
-              width: 170,
-              render: (v: ContactCategory) => (
-                <Tag color={categoryColors[v]}>{categoryLabels[v]}</Tag>
+              key: "addr",
+              label: (
+                <Space size={6}>
+                  <EnvironmentOutlined /> Địa điểm
+                </Space>
               ),
+              children:
+                "Phòng Thực hành CNTT · Trường ĐH Điện lực, 235 Hoàng Quốc Việt, Hà Nội",
             },
             {
-              title: "TIÊU ĐỀ & NỘI DUNG",
-              key: "subject",
-              render: (_: unknown, item: ContactMessage) => (
-                <div>
-                  <b>{item.subject}</b>{" "}
-                  {item.equipment_code && (
-                    <Tag className="mono">{item.equipment_code}</Tag>
-                  )}
-                  <div
-                    className="muted"
-                    style={{ fontSize: 12, whiteSpace: "pre-wrap" }}
-                  >
-                    {item.message}
-                  </div>
-                  {item.staff_reply && (
-                    <div className="contact-reply-box">
-                      <b>
-                        Phản hồi phòng Lab
-                        {item.handled_by_name
-                          ? ` (${item.handled_by_name})`
-                          : ""}
-                        :
-                      </b>{" "}
-                      {item.staff_reply}
-                    </div>
-                  )}
-                </div>
+              key: "hours",
+              label: (
+                <Space size={6}>
+                  <ClockCircleOutlined /> Giờ trực Lab
+                </Space>
               ),
+              children: "Thứ 2 – Thứ 6 · 07:30 – 17:00 (trừ ngày lễ)",
             },
             {
-              title: "TRẠNG THÁI",
-              dataIndex: "status",
-              width: 130,
-              render: (v: ContactStatus) => (
-                <Tag color={statusColors[v]}>{statusLabels[v]}</Tag>
+              key: "phone",
+              label: (
+                <Space size={6}>
+                  <PhoneOutlined /> Hotline trực Lab
+                </Space>
               ),
+              children: "024 2245 2662 (máy lẻ 204)",
             },
             {
-              title: "THỜI GIAN",
-              dataIndex: "created_at",
-              width: 150,
-              render: date,
+              key: "email",
+              label: (
+                <Space size={6}>
+                  <MailOutlined /> Email hỗ trợ
+                </Space>
+              ),
+              children: "epulab.support@epu.vn",
             },
-            ...(isStaff
-              ? [
-                  {
-                    title: "THAO TÁC",
-                    key: "actions",
-                    width: 120,
-                    render: (_: unknown, item: ContactMessage) => (
-                      <Button
-                        size="small"
-                        onClick={() => openHandleModal(item)}
-                      >
-                        Phản hồi
-                      </Button>
-                    ),
-                  },
-                ]
-              : []),
           ]}
         />
-      </section>
-
+        <Alert
+          style={{ marginTop: 16, marginBottom: 0 }}
+          type="info"
+          showIcon
+          title="Hướng dẫn báo hỏng thiết bị"
+          description="Vui lòng ghi rõ mã thiết bị (VD: EQ-0001) và mô tả tình trạng thực tế để cán bộ phòng Lab kiểm tra, thay thế kịp thời."
+        />
+      </details>
       <Modal
-        title="Xử lý & Phản hồi yêu cầu"
-        open={!!activeItem}
-        onCancel={() => setActiveItem(null)}
-        onOk={() => replyForm.submit()}
-        okText="Lưu phản hồi"
-        cancelText="Đóng"
-        confirmLoading={updateMutation.isPending}
+        forceRender
+        title="Gửi phiếu hỗ trợ"
+        open={creating}
+        footer={null}
+        onCancel={() => {
+          compose(false);
+          if (!id) navigate("/contact", { replace: true });
+        }}
       >
-        {activeItem && (
-          <>
-            <Descriptions
-              column={1}
-              size="small"
-              bordered
-              style={{ marginBottom: 16 }}
-              items={[
-                {
-                  key: "sender",
-                  label: "Người gửi",
-                  children: `${activeItem.sender_name}${
-                    activeItem.sender_student_code
-                      ? ` (${activeItem.sender_student_code})`
-                      : ""
-                  }`,
-                },
-                {
-                  key: "subject",
-                  label: "Tiêu đề",
-                  children: activeItem.subject,
-                },
-                ...(activeItem.equipment_code
-                  ? [
-                      {
-                        key: "eq",
-                        label: "Mã thiết bị",
-                        children: (
-                          <span className="mono">
-                            {activeItem.equipment_code}
-                          </span>
-                        ),
-                      },
-                    ]
-                  : []),
-                {
-                  key: "msg",
-                  label: "Nội dung",
-                  children: activeItem.message,
-                },
-              ]}
-            />
-            <Form
-              form={replyForm}
-              layout="vertical"
-              requiredMark={false}
-              onFinish={(values) =>
-                updateMutation.mutate({
-                  id: activeItem.id,
-                  status: values.status,
-                  staff_reply: values.staff_reply,
-                })
-              }
+        <p>
+          Nội dung gửi đến nhóm hỗ trợ, không mã hóa đầu cuối. Không gửi mật
+          khẩu hay mã xác thực.
+        </p>
+        <Form
+          form={form}
+          layout="vertical"
+          requiredMark={false}
+          initialValues={{ category: "GENERAL" }}
+          onFinish={(values) => submitMutation.mutate(values)}
+        >
+          <div className="form-pair">
+            <Form.Item
+              name="category"
+              label="Loại yêu cầu"
+              rules={[{ required: true, message: "Chọn loại yêu cầu" }]}
             >
-              <Form.Item
-                name="status"
-                label="Trạng thái xử lý"
-                rules={[{ required: true }]}
-              >
-                <Select
-                  options={Object.entries(statusLabels).map(
-                    ([value, label]) => ({ value, label }),
-                  )}
-                />
-              </Form.Item>
-              <Form.Item
-                name="staff_reply"
-                label="Nội dung phản hồi tới người gửi"
-                rules={[{ max: 2000 }]}
-              >
-                <Input.TextArea
-                  rows={4}
-                  placeholder="VD: Đã tiếp nhận và thay cảm biến mới tại tủ thực hành số 2..."
-                />
-              </Form.Item>
-            </Form>
-          </>
-        )}
+              <Select
+                options={Object.entries(categoryLabels).map(
+                  ([value, label]) => ({ value, label }),
+                )}
+              />
+            </Form.Item>
+            <Form.Item
+              name="equipment_code"
+              label="Mã thiết bị liên quan (tùy chọn)"
+              rules={[{ max: 80 }]}
+            >
+              <Input placeholder="VD: EQ-0001" />
+            </Form.Item>
+          </div>
+          <Form.Item
+            name="subject"
+            label="Tiêu đề"
+            rules={[
+              {
+                required: true,
+                whitespace: true,
+                message: "Nhập tiêu đề yêu cầu",
+              },
+              { min: 3, message: "Tiêu đề tối thiểu 3 ký tự" },
+              { max: 200 },
+            ]}
+          >
+            <Input placeholder="VD: Cảm biến siêu âm HC-SR04 không trả tín hiệu" />
+          </Form.Item>
+          <Form.Item
+            name="message"
+            label="Nội dung chi tiết"
+            rules={[
+              {
+                required: true,
+                whitespace: true,
+                message: "Nhập nội dung chi tiết",
+              },
+              { min: 5, message: "Nội dung tối thiểu 5 ký tự" },
+              { max: 3000 },
+            ]}
+          >
+            <Input.TextArea
+              rows={4}
+              placeholder="Mô tả chi tiết tình trạng thiết bị, thời gian phát sinh hoặc câu hỏi cần hỗ trợ..."
+            />
+          </Form.Item>
+          <Space
+            style={{ width: "100%", justifyContent: "space-between" }}
+            wrap
+          >
+            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+              Người gửi: <b>{user?.full_name}</b>
+              {user?.student_code ? ` (${user.student_code})` : ""} ·{" "}
+              {user?.email}
+            </Typography.Text>
+            <Button
+              type="primary"
+              htmlType="submit"
+              icon={<SendOutlined />}
+              loading={submitMutation.isPending}
+            >
+              Gửi yêu cầu
+            </Button>
+          </Space>
+        </Form>
       </Modal>
     </>
+  );
+}
+type Reply = {
+  id: number;
+  name: string;
+  support: boolean;
+  mine: boolean;
+  body: string;
+  created_at: string;
+};
+type Thread = { ticket: ContactMessage; replies: Reply[]; older: boolean };
+function Chat({ id, back }: { id: string; back: () => void }) {
+  const { user } = useAuth();
+  const staff = user?.role === "staff" || user?.role === "admin";
+  const client = useQueryClient();
+  const { message } = App.useApp();
+  const [text, write] = useState("");
+  const [before, seek] = useState<number>();
+  const box = useRef<HTMLDivElement>(null);
+  const bottom = useRef(true);
+  const path = "/contact/" + encodeURIComponent(id);
+  const key = ["support-thread", user?.id, user?.role, id];
+  const query = useQuery({
+    queryKey: [...key, before],
+    queryFn: () =>
+      api<Thread>(path + "/thread" + (before ? "?before=" + before : "")),
+    retry: false,
+    refetchInterval: before ? false : 3000,
+  });
+  const data = query.data;
+  const ticket = data?.ticket;
+  const latest = data?.replies.at(-1)?.id;
+  useEffect(() => {
+    const container = box.current;
+    if (!container) return;
+    const align = () => {
+      if (bottom.current) container.scrollTop = container.scrollHeight;
+    };
+    align();
+    const observer = new ResizeObserver(align);
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, [latest, ticket?.id, before]);
+  const update = useMutation({
+    mutationFn: (change: { status: ContactStatus } | { body: string }) =>
+      "status" in change
+        ? api(path, json("PATCH", change))
+        : api(path + "/thread", json("POST", change)),
+    onSuccess: (_, v) => {
+      if ("body" in v) {
+        write("");
+        bottom.current = true;
+      }
+    },
+    onError: (e) => message.error(e.message),
+    onSettled: async () => {
+      await Promise.all([
+        client.invalidateQueries({ queryKey: key }),
+        client.invalidateQueries({ queryKey: ["contact"] }),
+      ]);
+    },
+  });
+  const send = () => {
+    if (
+      text.trim() &&
+      !update.isPending &&
+      !before &&
+      ticket?.status !== "RESOLVED"
+    )
+      update.mutate({ body: text.trim() });
+  };
+  if (query.isError)
+    return (
+      <div className="tc-empty">
+        <Alert type="warning" title={query.error.message} />
+        <Button onClick={back}>Về danh sách</Button>
+        <Button onClick={() => void query.refetch()}>Thử lại</Button>
+      </div>
+    );
+  if (!data || !ticket)
+    return (
+      <div className="tc-empty">
+        <Spin />
+      </div>
+    );
+  const closed = ticket.status === "RESOLVED";
+  const mine = user?.id === ticket.user_id;
+  const messages: Reply[] = [
+    ...(!data.older
+      ? [
+          {
+            id: 0,
+            body: ticket.message,
+            name: ticket.sender_name,
+            mine,
+            support: false,
+            created_at: ticket.created_at,
+          },
+        ]
+      : []),
+    ...data.replies,
+  ];
+  return (
+    <div className="tc-chat">
+      <div className="tc-head">
+        <div className="tc-title">
+          <Button aria-label="Về danh sách" onClick={back}>
+            ←
+          </Button>
+          <div>
+            <b>{ticket.subject}</b>
+            <small>
+              #{ticket.id.slice(0, 8)} · {categoryLabels[ticket.category]}{" "}
+              {ticket.equipment_code && " · " + ticket.equipment_code}
+            </small>
+          </div>
+        </div>
+        <div className="tc-tags">
+          <Tag color={statusColors[ticket.status]}>
+            {statusLabels[ticket.status]}
+          </Tag>
+          {ticket.handled_by_name && (
+            <small>Phụ trách · {ticket.handled_by_name}</small>
+          )}
+          {staff && (
+            <Space wrap>
+              {ticket.status === "OPEN" && (
+                <Button
+                  size="small"
+                  disabled={update.isPending}
+                  onClick={() => update.mutate({ status: "IN_PROGRESS" })}
+                >
+                  Tiếp nhận
+                </Button>
+              )}
+              <Button
+                size="small"
+                disabled={update.isPending}
+                onClick={() =>
+                  update.mutate({ status: closed ? "IN_PROGRESS" : "RESOLVED" })
+                }
+              >
+                {closed ? "Mở lại phiếu" : "Đóng phiếu"}
+              </Button>
+            </Space>
+          )}
+        </div>
+        {staff && (
+          <details>
+            <summary>Thông tin người gửi</summary>
+            {ticket.sender_name} · {ticket.sender_email}{" "}
+            {ticket.sender_student_code} {ticket.sender_phone}
+          </details>
+        )}
+      </div>
+      <div className="tc-notice">
+        Người gửi, cán bộ và quản trị viên có thể đọc phiếu này. Kênh hỗ trợ
+        không dùng mã hóa đầu cuối.
+      </div>
+      <div
+        ref={box}
+        className="tc-stream"
+        role="log"
+        aria-label="Lịch sử trao đổi"
+        onScroll={(e) => {
+          const el = e.currentTarget;
+          bottom.current =
+            el.scrollHeight - el.scrollTop - el.clientHeight < 60;
+        }}
+      >
+        {data.older && (
+          <Button
+            onClick={() => {
+              bottom.current = true;
+              seek(data.replies[0].id);
+            }}
+          >
+            Tin cũ hơn
+          </Button>
+        )}
+        {messages.map((r) => (
+          <div key={r.id} className={"tc-message " + (r.mine ? "mine" : "")}>
+            <small>
+              {r.mine ? "Bạn" : r.name}
+              {r.support ? " · Hỗ trợ" : ""}
+            </small>
+            <div>{r.body}</div>
+            <time>{date(r.created_at)}</time>
+          </div>
+        ))}
+      </div>
+      {before ? (
+        <Button
+          onClick={() => {
+            bottom.current = true;
+            seek(undefined);
+          }}
+        >
+          Về tin mới nhất
+        </Button>
+      ) : closed ? (
+        <div className="tc-notice">
+          Phiếu đã đóng. Lịch sử vẫn được lưu để tra cứu.
+        </div>
+      ) : (
+        <div className="tc-compose">
+          <Input.TextArea
+            aria-label="Tin nhắn hỗ trợ"
+            value={text}
+            readOnly={update.isPending}
+            maxLength={2000}
+            autoSize={{ minRows: 1, maxRows: 4 }}
+            placeholder={
+              staff && !mine ? "Trả lời người gửi…" : "Nhắn cho phòng Lab…"
+            }
+            onChange={(e) => write(e.target.value)}
+            onPressEnter={(e) => {
+              if (!e.shiftKey && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                send();
+              }
+            }}
+          />
+          <Button
+            type="primary"
+            aria-label="Gửi tin nhắn"
+            disabled={!text.trim()}
+            loading={update.isPending}
+            icon={<SendOutlined />}
+            onClick={send}
+          >
+            Gửi
+          </Button>
+        </div>
+      )}
+    </div>
   );
 }

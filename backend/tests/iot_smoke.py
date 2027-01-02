@@ -6,9 +6,9 @@ from uuid import uuid4
 from fastapi.testclient import TestClient
 
 from app.core.db import SessionLocal, get_db, utcnow
-from app.core.security import issue_token
 from app.main import app
 from app.modules.identity.models import User
+from tests.session_helpers import session_headers
 
 
 def smoke():
@@ -16,7 +16,7 @@ def smoke():
         app.dependency_overrides[get_db] = lambda: db
         client = TestClient(app)
         accounts = []
-        for role in ["admin", "staff", "student", "student"]:
+        for role in ["admin", "staff", "student", "student", "staff"]:
             u = User(
                 email=f"{uuid4()}@example.org",
                 role=role,
@@ -27,9 +27,11 @@ def smoke():
             accounts.append(u)
         db.flush()
 
+        auth = [session_headers(db, u) for u in accounts]
+
         def call(i, path, body=None, status=200):
-            headers = {"Authorization": "Bearer " + issue_token(accounts[i])}
-            if i == 1:
+            headers = dict(auth[i])
+            if i in (1, 4):
                 headers["X-Lab-Role"] = "lecturer"
             r = client.request(
                 "GET" if body is None else "POST", "/api/v1/lab/" + path, headers=headers, json=body
@@ -38,6 +40,7 @@ def smoke():
             return r.json()
 
         call(0, "roles", dict(email=accounts[1].email, roles=["lecturer"]))
+        call(0, "roles", dict(email=accounts[4].email, roles=["lecturer"]))
         assert "ESP32 DevKit" in call(2, "materials", dict(labels=["ESP32 DevKit"]))
         assert not call(2, "materials", dict(labels=["not-a-device"]))
         call(3, "class", dict(title="No rights"), 403)
@@ -71,6 +74,7 @@ def smoke():
             d = dict(id=r["id"], inputs=dict(distance=distance), command=dict(mute=mute))
             assert call(2, "tick", d)["buzzer"] == want
         call(3, "tick", d, 403)
+        call(3, "command", dict(id=r["id"], key="mute", value=True), 403)
         call(2, "command", dict(id=r["id"], key="mute", value=True))
         assert not call(2, "tick", dict(d, inputs={"distance": 8}))["buzzer"]
         assert call(2, "sessions")[0]["state"]["mute"]
@@ -88,6 +92,7 @@ def smoke():
         p["python"] = p["code"] = "led=0"
         call(2, "save", dict(id=a["id"], rev=1, project=p))
         call(2, "save", dict(id=a["id"], rev=1, project=p), 409)
+        call(4, "review", dict(id=sub["id"], score=50, note="Wrong class"), 403)
         call(1, "review", dict(id=sub["id"], score=98, note="OK"))
         assert call(2, "workspace")["submission"][0]["data"]["project"]["code"] == lesson["code"]
         assert not call(3, "workspace")["submission"]

@@ -10,12 +10,13 @@ from app.core.db import utcnow
 from app.core.errors import AppError
 from app.core.security import CurrentUser, Db, Staff
 from app.modules.audit.service import record
-from app.modules.contact.models import ContactMessage
+from app.modules.contact.models import ContactMessage, ContactReply
 from app.modules.contact.schemas import (
     ContactCategory,
     ContactCreate,
     ContactStatus,
     ContactUpdate,
+    ReplyCreate,
 )
 from app.modules.identity.models import User
 
@@ -74,14 +75,14 @@ def list_messages(
     category: ContactCategory | None = None,
 ):
     query = select(ContactMessage)
-    if user.role == "student":
+    if user.active_role not in ("staff", "admin"):
         query = query.where(ContactMessage.user_id == user.id)
     if status:
         query = query.where(ContactMessage.status == status)
     if category:
         query = query.where(ContactMessage.category == category)
     items = db.scalars(
-        query.order_by(ContactMessage.created_at.desc(), ContactMessage.id)
+        query.order_by(ContactMessage.updated_at.desc(), ContactMessage.id)
         .offset((page - 1) * page_size)
         .limit(page_size)
     )
@@ -112,7 +113,7 @@ def create_message(body: ContactCreate, db: Db, user: CurrentUser):
         "contact",
         item.id,
         "ContactCreated",
-        after={"category": item.category, "subject": item.subject, "status": item.status},
+        after={"category": item.category, "status": item.status},
     )
     return present(db, item)
 
@@ -124,9 +125,16 @@ def update_message(contact_id: UUID, body: ContactUpdate, db: Db, actor: Staff):
     )
     if not item:
         raise AppError(404, "NOT_FOUND", "Không tìm thấy yêu cầu hỗ trợ")
-    before = {"status": item.status, "staff_reply": item.staff_reply}
+    before = {"status": item.status}
+    if body.staff_reply and body.staff_reply != item.staff_reply:
+        if item.status == "RESOLVED":
+            raise AppError(409, "CLOSED", "Hãy mở lại phiếu trước khi trả lời")
+        _check_contact_rate_limit("reply:" + str(actor.id))
+        db.add(
+            ContactReply(ticket_id=item.id, author_id=actor.id, support=True, body=body.staff_reply)
+        )
+        item.staff_reply = body.staff_reply
     item.status = body.status
-    item.staff_reply = body.staff_reply
     item.handled_by = actor.id
     item.resolved_at = utcnow() if body.status == "RESOLVED" else None
     db.flush()
@@ -137,6 +145,70 @@ def update_message(contact_id: UUID, body: ContactUpdate, db: Db, actor: Staff):
         item.id,
         "ContactUpdated",
         before,
-        {"status": item.status, "staff_reply": item.staff_reply},
+        {"status": item.status},
     )
     return present(db, item)
+
+
+def _ticket(db, user, ticket_id, *, writing=False):
+    query = select(ContactMessage).where(ContactMessage.id == ticket_id)
+    if user.active_role not in ("staff", "admin"):
+        query = query.where(ContactMessage.user_id == user.id)
+    item = db.scalar(query.with_for_update() if writing else query)
+    if item is None:
+        raise AppError(404, "NOT_FOUND", "Không tìm thấy phiếu trong hộp thư của bạn")
+    return item
+
+
+@router.get("/{ticket_id}/thread")
+def thread(ticket_id: UUID, db: Db, user: CurrentUser, before: int | None = Query(None, gt=0)):
+    ticket = _ticket(db, user, ticket_id)
+    query = (
+        select(ContactReply, User.full_name)
+        .outerjoin(User, User.id == ContactReply.author_id)
+        .where(ContactReply.ticket_id == ticket.id)
+    )
+    if before is not None:
+        query = query.where(ContactReply.id < before)
+    results = db.execute(query.order_by(ContactReply.id.desc()).limit(51)).all()
+    return {
+        "ticket": present(db, ticket),
+        "older": len(results) > 50,
+        "replies": [
+            dict(
+                id=r.id,
+                name=name or "Phòng Lab",
+                mine=r.author_id == user.id,
+                support=r.support,
+                body=r.body,
+                created_at=r.created_at,
+            )
+            for r, name in reversed(results[:50])
+        ],
+    }
+
+
+@router.post("/{ticket_id}/thread", status_code=201)
+def reply(ticket_id: UUID, body: ReplyCreate, db: Db, user: CurrentUser):
+    item = _ticket(db, user, ticket_id, writing=True)
+    if item.status == "RESOLVED":
+        raise AppError(409, "CLOSED", "Phiếu đã đóng, không thể gửi thêm tin nhắn")
+    _check_contact_rate_limit("reply:" + str(user.id))
+    support = user.active_role in ("admin", "staff") and user.id != item.user_id
+    row = ContactReply(ticket_id=item.id, author_id=user.id, support=support, body=body.body)
+    db.add(row)
+    item.updated_at = utcnow()
+    if support:
+        item.handled_by = user.id
+        item.staff_reply = body.body
+        item.status = "IN_PROGRESS"
+    db.flush()
+    record(
+        db,
+        user,
+        "contact",
+        item.id,
+        "ContactReplied",
+        after={"support": support, "status": item.status},
+    )
+    return {"id": row.id}

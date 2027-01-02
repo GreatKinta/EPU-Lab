@@ -8,7 +8,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp, normalizeIp } from "../server/app.mjs";
 
 const SAMPLE_JPEG = Buffer.from([
-  0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01, 0xff, 0xd9,
+  0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01, 0xff,
+  0xd9,
 ]);
 
 async function listen(server: http.Server): Promise<number> {
@@ -49,9 +50,20 @@ describe("Node.js Express BFF server", () => {
     backendServer = http.createServer(async (req, res) => {
       const url = req.url || "/";
 
+      if (url.startsWith("/api/v1/security/overview")) {
+        res.writeHead(req.headers.authorization === "test-admin" ? 200 : 403, {
+          "content-type": "application/json",
+        });
+        res.end("{}");
+        return;
+      }
       if (url === "/api/v1/ready") {
-        res.writeHead(backendReady ? 200 : 503, { "Content-Type": "application/json" });
-        res.end(JSON.stringify({ status: backendReady ? "ready" : "not_ready" }));
+        res.writeHead(backendReady ? 200 : 503, {
+          "Content-Type": "application/json",
+        });
+        res.end(
+          JSON.stringify({ status: backendReady ? "ready" : "not_ready" }),
+        );
         return;
       }
 
@@ -109,7 +121,12 @@ describe("Node.js Express BFF server", () => {
             "epulab_csrf=csrf-token-123; Path=/; SameSite=Lax",
           ],
         });
-        res.end(JSON.stringify({ ok: true, cookieReceived: req.headers["cookie"] || "" }));
+        res.end(
+          JSON.stringify({
+            ok: true,
+            cookieReceived: req.headers["cookie"] || "",
+          }),
+        );
         return;
       }
 
@@ -204,7 +221,11 @@ describe("Node.js Express BFF server", () => {
 
   it("streams multipart uploads and rejects oversized requests with 413 JSON", async () => {
     const form = new FormData();
-    form.append("file", new Blob([SAMPLE_JPEG], { type: "image/jpeg" }), "esp32.jpg");
+    form.append(
+      "file",
+      new Blob([SAMPLE_JPEG], { type: "image/jpeg" }),
+      "esp32.jpg",
+    );
     const uploadRes = await fetch(`${bffBaseUrl}/api/v1/ai/scan/equipment`, {
       method: "POST",
       body: form,
@@ -245,9 +266,13 @@ describe("Node.js Express BFF server", () => {
     expect(assetRes.headers.get("cache-control")).toContain("immutable");
     expect(assetRes.headers.get("x-content-type-options")).toBe("nosniff");
     expect(assetRes.headers.get("x-frame-options")).toBe("SAMEORIGIN");
-    expect(assetRes.headers.get("referrer-policy")).toBe("strict-origin-when-cross-origin");
+    expect(assetRes.headers.get("referrer-policy")).toBe(
+      "strict-origin-when-cross-origin",
+    );
 
-    const missingAssetRes = await fetch(`${bffBaseUrl}/assets/does-not-exist.js`);
+    const missingAssetRes = await fetch(
+      `${bffBaseUrl}/assets/does-not-exist.js`,
+    );
     expect(missingAssetRes.status).toBe(404);
 
     const spaRes = await fetch(`${bffBaseUrl}/loans/abc-123`);
@@ -271,7 +296,9 @@ describe("Node.js Express BFF server", () => {
     const tempServer = http.createServer(degradedApp);
     const tempPort = await listen(tempServer);
     try {
-      const proxyRes = await fetch(`http://127.0.0.1:${tempPort}/api/v1/equipment`);
+      const proxyRes = await fetch(
+        `http://127.0.0.1:${tempPort}/api/v1/equipment`,
+      );
       expect(proxyRes.status).toBe(502);
       const body = await proxyRes.json();
       expect(body.code).toBe("BAD_GATEWAY");
@@ -285,16 +312,26 @@ describe("Node.js Express BFF server", () => {
 
   it("sets CSP, Permissions-Policy, conditional HSTS on HTTPS, and forwards Set-Cookie/Cookie", async () => {
     const httpRes = await fetch(`${bffBaseUrl}/`);
-    expect(httpRes.headers.get("content-security-policy")).toContain("script-src 'self'");
-    expect(httpRes.headers.get("content-security-policy")).toContain("object-src 'none'");
-    expect(httpRes.headers.get("content-security-policy")).toContain("frame-src 'self' https://sketchfab.com/models/;");
-    expect(httpRes.headers.get("permissions-policy")).toContain("camera=(self)");
+    expect(httpRes.headers.get("content-security-policy")).toContain(
+      "script-src 'self'",
+    );
+    expect(httpRes.headers.get("content-security-policy")).toContain(
+      "object-src 'none'",
+    );
+    expect(httpRes.headers.get("content-security-policy")).toContain(
+      "frame-src 'self' https://sketchfab.com/models/;",
+    );
+    expect(httpRes.headers.get("permissions-policy")).toContain(
+      "camera=(self)",
+    );
     expect(httpRes.headers.get("strict-transport-security")).toBeNull();
 
     const httpsRes = await fetch(`${bffBaseUrl}/`, {
       headers: { "X-Forwarded-Proto": "https" },
     });
-    expect(httpsRes.headers.get("strict-transport-security")).toContain("max-age=31536000");
+    expect(httpsRes.headers.get("strict-transport-security")).toContain(
+      "max-age=31536000",
+    );
 
     const loginRes = await fetch(`${bffBaseUrl}/api/v1/auth/login`, {
       method: "POST",
@@ -306,9 +343,11 @@ describe("Node.js Express BFF server", () => {
     });
     expect(loginRes.status).toBe(200);
     const setCookies = loginRes.headers.getSetCookie();
-    expect(setCookies.some((c) => c.includes("epulab_refresh=") && c.includes("HttpOnly"))).toBe(
-      true,
-    );
+    expect(
+      setCookies.some(
+        (c) => c.includes("epulab_refresh=") && c.includes("HttpOnly"),
+      ),
+    ).toBe(true);
     expect(setCookies.some((c) => c.includes("epulab_csrf="))).toBe(true);
     const body = await loginRes.json();
     expect(body.cookieReceived).toContain("epulab_csrf=csrf-token-123");
@@ -325,21 +364,42 @@ describe("Node.js Express BFF server", () => {
     const tempPort = await listen(tempServer);
     try {
       for (let i = 0; i < 2; i++) {
-        const ok = await fetch(`http://127.0.0.1:${tempPort}/api/v1/auth/login`, {
-          method: "POST",
-          headers: { "CF-Connecting-IP": "198.51.100.77" },
-        });
+        const ok = await fetch(
+          `http://127.0.0.1:${tempPort}/api/v1/auth/login`,
+          {
+            method: "POST",
+            headers: { "CF-Connecting-IP": "198.51.100.77" },
+          },
+        );
         expect(ok.status).toBe(200);
         expect(ok.headers.get("x-ratelimit-limit")).toBe("2");
       }
-      const blocked = await fetch(`http://127.0.0.1:${tempPort}/api/v1/auth/login`, {
-        method: "POST",
-        headers: { "CF-Connecting-IP": "198.51.100.77" },
-      });
+      const blocked = await fetch(
+        `http://127.0.0.1:${tempPort}/api/v1/auth/login`,
+        {
+          method: "POST",
+          headers: { "CF-Connecting-IP": "198.51.100.77" },
+        },
+      );
       expect(blocked.status).toBe(429);
-      expect(Number(blocked.headers.get("retry-after"))).toBeGreaterThanOrEqual(1);
+      expect(Number(blocked.headers.get("retry-after"))).toBeGreaterThanOrEqual(
+        1,
+      );
       const data = await blocked.json();
       expect(data.code).toBe("RATE_LIMIT");
+      const url = "http://127.0.0.1:" + tempPort + "/api/v1/security/overview";
+      const denied = await fetch(url);
+      expect(denied.headers.get("x-epu-traffic")).toBeNull();
+      const response = await fetch(url, {
+        headers: { Authorization: "test-admin" },
+      });
+      const stats = JSON.parse(response.headers.get("x-epu-traffic")!);
+      expect(stats.minutes).toHaveLength(12);
+      expect(
+        stats.minutes.reduce((sum: number, x: number[]) => sum + x[2], 0),
+      ).toBe(1);
+      expect(stats.auth).toBe(2);
+      expect(response.headers.get("cache-control")).toBe("no-store");
     } finally {
       await closeServer(tempServer);
     }

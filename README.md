@@ -1,5 +1,9 @@
 # EPU Lab
 
+[Tài liệu Word cho ba tình huống bảo mật](docs/Demo_3_tinh_nang_Web_an_toan_EPU_Lab.docx) gồm mã nguồn, hướng dẫn trình diễn và log máy chủ. Trên bản thử 5184, chạy `python tools/show_demo_logs.py` sau khi demo để xem các sự kiện đã ẩn định danh.
+
+[Hướng dẫn nghiệm thu Web an toàn](docs/NGHIEM_THU_WEB_AN_TOAN.md) gồm kịch bản demo 5 phút, cách chạy kiểm thử tách biệt và phạm vi kiểm chứng.
+
 Xem [hướng dẫn phòng thực hành IoT](docs/IOT_LAB.md) để chạy 18 bài mẫu, sử dụng Blockly, Python, MQTT và giao bài theo lớp.
 
 Quản lý mượn/trả thiết bị phòng Lab, giao diện tiếng Việt. Kiến trúc **Frontend Node.js 24 (Express BFF) + React/TypeScript/Ant Design ↔ Backend FastAPI REST API** + SQLAlchemy + Alembic + PostgreSQL + EasyOCR CPU + Gemini AI (Chatbot & Vision/QR Scanner).

@@ -10,13 +10,14 @@ import jwt
 from fastapi import Depends, Request, Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pwdlib import PasswordHash
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.db import get_db
 from app.core.errors import AppError
 from app.modules.audit.service import record
-from app.modules.identity.models import User
+from app.modules.identity.models import RefreshSession, User
 
 password_hash = PasswordHash.recommended()
 bearer = HTTPBearer(auto_error=False)
@@ -27,13 +28,14 @@ CSRF_COOKIE_NAME = "epulab_csrf"
 _MFA_TOKEN_MINUTES = 5
 
 
-def issue_token(user: User) -> str:
+def issue_token(user: User, family_id: UUID) -> str:
     settings = get_settings()
     now = datetime.now(UTC)
     return jwt.encode(
         {
             "sub": str(user.id),
             "jti": str(uuid4()),
+            "sid": str(family_id),
             "tv": int(user.token_version or 1),
             "iat": now,
             "exp": now + timedelta(minutes=settings.access_token_minutes),
@@ -181,18 +183,41 @@ def get_user(
             algorithms=["HS256"],
             audience="labchain-web",
             issuer="labchain",
-            options={"require": ["sub", "exp", "iat", "tv"]},
+            options={"require": ["sub", "exp", "iat", "tv", "sid"]},
         )
         user = db.get(User, UUID(payload["sub"]))
         if not user or not user.is_active:
             raise ValueError()
         if int(payload["tv"]) != int(user.token_version or 1):
             raise ValueError()
+        # Family stays stable across refresh rotation. Revocation takes effect on the next request.
+        active = db.scalar(
+            select(RefreshSession.id)
+            .where(
+                RefreshSession.user_id == user.id,
+                RefreshSession.family_id == UUID(payload["sid"]),
+                RefreshSession.revoked_at.is_(None),
+                RefreshSession.expires_at > datetime.now(UTC),
+            )
+            .limit(1)
+        )
+        if active is None:
+            raise ValueError()
         selected = request.headers.get("X-Lab-Role") or user.role
         if selected != user.role:
             from app.lab import LabRole
 
             if db.get(LabRole, (user.id, selected)) is None:
+                record(
+                    db,
+                    user,
+                    "lab",
+                    user.id,
+                    "LabAccessDenied",
+                    after={"operation": "select_role", "role": user.role, "outcome": "denied"},
+                    severity="WARNING",
+                )
+                db.commit()
                 raise AppError(403, "ROLE_REVOKED", "Vai trò chưa được cấp")
         user.active_role = selected
         return user
